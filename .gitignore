@@ -1,0 +1,13 @@
+# 取得データ・キャッシュはコミットしない
+data/
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
