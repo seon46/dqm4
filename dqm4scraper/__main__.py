@@ -3,6 +3,7 @@
     python -m dqm4scraper fetch-index            # 一覧・マスタ・補正ルール (4ページ) を取得
     python -m dqm4scraper fetch-details --limit 5  # 個別ページを5件だけ取得
     python -m dqm4scraper fetch-details          # 未取得の個別ページを全部取得（確認あり）
+    python -m dqm4scraper update --older-than 30 # 30日より古いページだけ取り直す（確認あり）
     python -m dqm4scraper build-db               # キャッシュから data/dqm4.db を作成
     python -m dqm4scraper build-app              # DB から data/dqm4.html を作成
     python -m dqm4scraper status                 # 取得状況
@@ -48,13 +49,10 @@ def cmd_fetch_details(fetcher: Fetcher, args) -> int:
     if not todo:
         print("未取得の個別ページはありません")
         return 0
-    minutes = len(todo) * fetcher.min_interval / 60
-    print(f"{len(todo)} ページを取得します（{fetcher.min_interval:.0f}秒間隔, 約{minutes:.0f}分以上）")
     print(f"User-Agent: {USER_AGENT}")
-    if not args.yes:
-        if input("続行しますか？ [y/N] ").strip().lower() != "y":
-            print("中止しました")
-            return 1
+    if not _confirm(args, len(todo), fetcher):
+        print("中止しました")
+        return 1
     failed = 0
     for i, url in enumerate(todo, 1):
         try:
@@ -69,6 +67,54 @@ def cmd_fetch_details(fetcher: Fetcher, args) -> int:
                 print("エラーが5件に達したので中止します", file=sys.stderr)
                 return 1
     return 0 if failed == 0 else 1
+
+
+def cmd_update(fetcher: Fetcher, args) -> int:
+    """古くなったページだけ取り直す。一覧ページを先に更新し、新しく増えたモンスターも取得する。"""
+    days = args.older_than
+    stale_index = [u for u in INDEX_PAGES if fetcher.is_stale(u, days)]
+    print(f"{days:g}日より古いページを取り直します。一覧・ルールのページ: {len(stale_index)} 件")
+    if stale_index and not _confirm(args, len(stale_index), fetcher):
+        return 1
+    for url in stale_index:
+        fetcher.fetch(url, max_age_days=days)
+        print(f"[updated] {url}")
+    todo = [u for u in _detail_urls(fetcher) if fetcher.is_stale(u, days)]
+    if args.limit is not None:
+        todo = todo[: args.limit]
+    new = sum(not fetcher.is_cached(u) for u in todo)
+    print(f"個別ページ: {len(todo)} 件（うち新規 {new} 件）")
+    if not todo:
+        print("更新が必要なページはありません。build-db と build-app を実行すると反映されます")
+        return 0
+    if not _confirm(args, len(todo), fetcher):
+        return 1
+    failed = 0
+    for i, url in enumerate(todo, 1):
+        try:
+            fetcher.fetch(url, max_age_days=days)
+            print(f"[{i}/{len(todo)}] ok {url}")
+        except DisallowedByRobots:
+            print(f"[{i}/{len(todo)}] skip (robots.txt) {url}")
+        except Exception as e:  # noqa: BLE001
+            failed += 1
+            print(f"[{i}/{len(todo)}] error {url}: {e}", file=sys.stderr)
+            if failed >= 5:
+                print("エラーが5件に達したので中止します（取得済みの分は保存されています）", file=sys.stderr)
+                return 1
+    print("完了。build-db と build-app を実行すると反映されます")
+    return 0 if failed == 0 else 1
+
+
+def _confirm(args, n: int, fetcher: Fetcher) -> bool:
+    print(f"{n} ページを取得します（{fetcher.min_interval:.0f}秒間隔, 約{n * fetcher.min_interval / 60:.0f}分以上）")
+    if args.yes:
+        return True
+    try:
+        return input("続行しますか？ [y/N] ").strip().lower() == "y"
+    except EOFError:
+        print("\n入力がないため中止しました（確認なしで実行するなら --yes）")
+        return False
 
 
 def cmd_build_db(fetcher: Fetcher, args) -> int:
@@ -106,6 +152,10 @@ def main(argv: list[str] | None = None) -> int:
     fd = sub.add_parser("fetch-details", help="モンスター個別ページを取得")
     fd.add_argument("--limit", type=int, help="取得する最大件数")
     fd.add_argument("-y", "--yes", action="store_true", help="確認せずに実行")
+    up = sub.add_parser("update", help="古くなったページだけ取り直す（新しいモンスターも取得）")
+    up.add_argument("--older-than", type=float, default=30, help="この日数より古いページを取り直す（既定: 30）")
+    up.add_argument("--limit", type=int, help="個別ページの最大件数")
+    up.add_argument("-y", "--yes", action="store_true", help="確認せずに実行")
     bd = sub.add_parser("build-db", help="キャッシュから SQLite を作成（通信なし）")
     bd.add_argument("--db", default=str(DB_PATH))
     ba = sub.add_parser("build-app", help="DB から単体 HTML アプリを作成（通信なし）")
@@ -116,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
 
     fetcher = Fetcher(min_interval=args.interval)
     handler = {"fetch-index": cmd_fetch_index, "fetch-details": cmd_fetch_details,
-               "build-db": cmd_build_db, "build-app": cmd_build_app, "status": cmd_status}[args.cmd]
+               "update": cmd_update, "build-db": cmd_build_db, "build-app": cmd_build_app, "status": cmd_status}[args.cmd]
     return handler(fetcher, args)
 
 

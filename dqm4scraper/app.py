@@ -53,8 +53,11 @@ def export_data(db_path: Path) -> dict:
         by_id[mid]["act"][size] = action
 
     skills = {}
-    for sid, name in _rows(con, "SELECT id,name FROM skills"):
-        skills[name] = [[sp, n] for sp, n in _rows(con, "SELECT sp,name FROM skill_entries WHERE skill_id=? ORDER BY position", sid)]
+    for sid, name, kana, obtain in _rows(con, "SELECT id,name,kana,obtain FROM skills ORDER BY id"):
+        skills[name] = {
+            "e": [[sp, n] for sp, n in _rows(con, "SELECT sp,name FROM skill_entries WHERE skill_id=? ORDER BY position", sid)],
+            "k": kana, "o": obtain,
+        }
     targets: dict[str, list] = {}
     for fam, st in _rows(con, "SELECT family,stat FROM family_bonus_targets"):
         targets.setdefault(fam, []).append(st)
@@ -62,7 +65,8 @@ def export_data(db_path: Path) -> dict:
         "stats": STATS,
         "monsters": list(by_id.values()),
         "traitDesc": dict(_rows(con, "SELECT name,description FROM traits")),
-        "tokugiDesc": dict(_rows(con, "SELECT name,description FROM tokugi")),
+        "tokugi": {n: {"d": d, "t": t, "mp": mp, "el": el}
+                   for n, d, t, mp, el in _rows(con, "SELECT name,description,type,mp,element FROM tokugi")},
         "skills": skills,
         "resistAttrs": [n for _, n in _rows(con, "SELECT no,name FROM resistance_attributes ORDER BY no")],
         "rules": {

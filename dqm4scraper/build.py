@@ -10,7 +10,7 @@ from pathlib import Path
 from .detail import parse_detail
 from .fetcher import BASE_URL, Fetcher
 from .jsdata import extract_wmt
-from .sources import FAMILY_BONUS_URL, INDEX_URL, MASTER_URL, STAT_CAP_URL, monster_url
+from .sources import FAMILY_BONUS_URL, INDEX_PAGES, INDEX_URL, MASTER_URL, SKILL_URL, STAT_CAP_URL, monster_url
 from .statrules import STATS, calc_cap, family_bonus_percent, norm_tilde, parse_rules
 
 # 一覧データ rs の並び（個別ページの attrN.png の N と一致することを確認済み）
@@ -28,11 +28,14 @@ def _clean(s: str) -> str:
 
 def load_index(fetcher: Fetcher) -> tuple[list[dict], dict]:
     """キャッシュから (monsterDatas, masters) を返す。未取得なら FileNotFoundError。"""
-    for url in (INDEX_URL, MASTER_URL):
+    for url in (INDEX_URL, MASTER_URL, SKILL_URL):
         if not fetcher.is_cached(url):
             raise FileNotFoundError(f"not cached yet: {url}（先に fetch-index を実行）")
     monsters = extract_wmt(fetcher.fetch(INDEX_URL))["monsterDatas"]
     masters = extract_wmt(fetcher.fetch(MASTER_URL))
+    skill_masters = extract_wmt(fetcher.fetch(SKILL_URL))
+    masters["skillDatas"] = skill_masters["skillDatas"]
+    masters["tokugiDatas"] = skill_masters["tokugiDatas"]
     return monsters, masters
 
 
@@ -50,15 +53,21 @@ def build(db_path: Path, fetcher: Fetcher) -> dict[str, int]:
                     list(enumerate(RESIST_ATTRS, start=1)))
     con.executemany("INSERT INTO traits VALUES (?,?,?,?)",
                     [(int(a["id"]), a["n"], a.get("txt"), a.get("aid")) for a in masters.get("abilityDatas", [])])
-    con.executemany("INSERT INTO tokugi VALUES (?,?,?,?)",
-                    [(int(t["id"]), t["n"], t.get("txt"), t.get("aid")) for t in masters.get("tokugiDatas", [])])
-    tokugi_names = {int(t["id"]): t["n"] for t in masters.get("tokugiDatas", [])}
+    def _int(v):
+        try:
+            return int(v)
+        except (TypeError, ValueError):
+            return None
+    con.executemany("INSERT INTO tokugi VALUES (?,?,?,?,?,?,?)",
+                    [(t["id"], t["n"], t.get("txt"), t.get("aid"), t.get("t"), _int(t.get("mp")), t.get("k1"))
+                     for t in masters.get("tokugiDatas", [])])
+    tokugi_names = {t["id"]: t["n"] for t in masters.get("tokugiDatas", [])}
     trait_ids = {a["n"]: int(a["id"]) for a in masters.get("abilityDatas", [])}
     for s in masters.get("skillDatas", []):
         sid = int(s["id"])
-        con.execute("INSERT INTO skills VALUES (?,?,?)", (sid, s["n"], s.get("aid")))
+        con.execute("INSERT INTO skills VALUES (?,?,?,?,?)", (sid, s["n"], s.get("aid"), s.get("k"), _clean(s.get("p") or "") or None))
         for pos, e in enumerate(s.get("tgs", [])):
-            tid = int(e["id"]) if "id" in e else None
+            tid = e.get("id")
             con.execute("INSERT INTO skill_entries VALUES (?,?,?,?,?)",
                         (sid, pos, e.get("sp"), tid, e.get("n") or tokugi_names.get(tid, f"#{tid}")))
     skill_names = {int(s["id"]): s["n"] for s in masters.get("skillDatas", [])}

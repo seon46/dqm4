@@ -32,16 +32,22 @@ CREATE TABLE IF NOT EXISTS monster_traits (
 );
 
 CREATE TABLE IF NOT EXISTS tokugi (           -- 特技マスタ
-    id INTEGER PRIMARY KEY, name TEXT NOT NULL, description TEXT, article_id TEXT
+    id TEXT PRIMARY KEY,                -- 'a1' = 特技, 't202' = パッシブ（取得元の表記のまま）
+    name TEXT NOT NULL, description TEXT, article_id TEXT,
+    type TEXT,                          -- 攻撃 / 回復 / 補助 / ''
+    mp INTEGER,                         -- 消費MP
+    element TEXT                        -- 属性
 );
-CREATE TABLE IF NOT EXISTS skills (           -- スキルマスタ
-    id INTEGER PRIMARY KEY, name TEXT NOT NULL, article_id TEXT
+CREATE TABLE IF NOT EXISTS skills (           -- スキルマスタ（モンスターが持たない上位スキルも含む）
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL, article_id TEXT,
+    kana TEXT,
+    obtain TEXT                         -- 入手条件の説明（取得元にあるもののみ）
 );
 CREATE TABLE IF NOT EXISTS skill_entries (    -- スキルで覚える特技・パッシブ
     skill_id  INTEGER NOT NULL REFERENCES skills(id),
     position  INTEGER NOT NULL,
     sp        INTEGER,
-    tokugi_id INTEGER REFERENCES tokugi(id),  -- 能力上昇系などは NULL
+    tokugi_id TEXT REFERENCES tokugi(id),     -- 能力上昇系などは NULL
     name      TEXT NOT NULL,
     PRIMARY KEY (skill_id, position)
 );

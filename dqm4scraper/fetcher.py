@@ -77,10 +77,23 @@ class Fetcher:
     def is_cached(self, url: str) -> bool:
         return self.cache_path(url).exists()
 
-    def fetch(self, url: str) -> str:
-        """URL の HTML を返す。キャッシュがあればネットワークに出ない。"""
+    def cache_age_days(self, url: str) -> float | None:
+        """キャッシュの経過日数（未取得なら None）。"""
         cp = self.cache_path(url)
-        if cp.exists():
+        return (time.time() - cp.stat().st_mtime) / 86400 if cp.exists() else None
+
+    def is_stale(self, url: str, max_age_days: float) -> bool:
+        age = self.cache_age_days(url)
+        return age is None or age > max_age_days
+
+    def fetch(self, url: str, max_age_days: float | None = None) -> str:
+        """URL の HTML を返す。キャッシュがあればネットワークに出ない。
+
+        max_age_days を指定すると、それより古いキャッシュだけ取り直す（取得に失敗したら例外。
+        古いキャッシュは上書きされるまで残る）。
+        """
+        cp = self.cache_path(url)
+        if cp.exists() and (max_age_days is None or not self.is_stale(url, max_age_days)):
             return cp.read_text(encoding="utf-8")
         if not self._load_robots().can_fetch(USER_AGENT, url):
             raise DisallowedByRobots(url)
@@ -88,5 +101,7 @@ class Fetcher:
         resp.raise_for_status()
         resp.encoding = resp.encoding if resp.encoding and resp.encoding.lower() != "iso-8859-1" else "utf-8"
         html = resp.text
-        cp.write_text(html, encoding="utf-8")
+        tmp = cp.with_suffix(".tmp")
+        tmp.write_text(html, encoding="utf-8")
+        tmp.replace(cp)
         return html

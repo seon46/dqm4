@@ -7,14 +7,14 @@
 <style>
 :root {
   --bg: #f6f7f9; --card: #fff; --text: #1d2330; --sub: #667085; --line: #e3e6eb;
-  --accent: #2f6fde; --accent-bg: #eaf1fd; --up: #137a3a; --down: #c2312b;
-  --weak: #fde8e7; --res1: #eef6ee; --res2: #d9efdc; --res3: #bfe3c4; --inv: #c9dcfa; --drain: #e5d6fb;
+  --accent: #2f6fde; --accent-bg: #eaf1fd; --up: #137a3a; --down: #c2312b; --star: #d89b00;
+  --weak: #fde8e7; --res1: #eef6ee; --res2: #d9efdc; --res3: #bfe3c4; --inv: #c9dcfa; --drain: #e5d6fb; --hl: #fff4d6;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #14171c; --card: #1d2128; --text: #e6e8ec; --sub: #98a2b3; --line: #2e333d;
-    --accent: #79a7ff; --accent-bg: #23324d; --up: #5cc98a; --down: #ff7b72;
-    --weak: #4a2423; --res1: #1f3324; --res2: #234029; --res3: #2a5233; --inv: #263a5c; --drain: #3b2c57;
+    --accent: #79a7ff; --accent-bg: #23324d; --up: #5cc98a; --down: #ff7b72; --star: #f2c14e;
+    --weak: #4a2423; --res1: #1f3324; --res2: #234029; --res3: #2a5233; --inv: #263a5c; --drain: #3b2c57; --hl: #3a3320;
   }
 }
 * { box-sizing: border-box; }
@@ -23,9 +23,12 @@ body { margin: 0; background: var(--bg); color: var(--text);
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
 header { position: sticky; top: 0; z-index: 10; background: var(--card); border-bottom: 1px solid var(--line); }
-.bar { max-width: 960px; margin: 0 auto; padding: 8px 12px; display: flex; gap: 8px; align-items: center; }
+.bar { max-width: 960px; margin: 0 auto; padding: 6px 12px; display: flex; gap: 4px 12px; align-items: center; flex-wrap: wrap; }
 .bar h1 { font-size: 16px; margin: 0; white-space: nowrap; }
 .bar h1 a { color: var(--text); }
+nav { display: flex; gap: 2px; flex-wrap: wrap; }
+nav a { padding: 4px 10px; border-radius: 6px; font-size: 14px; color: var(--sub); }
+nav a.cur { background: var(--accent-bg); color: var(--accent); font-weight: 600; }
 main { max-width: 960px; margin: 0 auto; padding: 12px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
 .card h2 { font-size: 15px; margin: 0 0 8px; }
@@ -33,12 +36,21 @@ input, select, button { font: inherit; color: var(--text); background: var(--car
   border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-height: 36px; }
 button { cursor: pointer; }
 button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-.filters { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+button.small { min-height: 28px; padding: 2px 8px; font-size: 13px; }
+textarea { width: 100%; font: 12px/1.4 ui-monospace, Consolas, monospace; color: var(--text); background: var(--card);
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px; }
+.filters { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px; }
 .filters input[type=search] { grid-column: 1 / -1; }
 .modebar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .modebar #maxopts { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .chk { display: inline-flex; gap: 4px; align-items: center; font-size: 14px; }
 .chk input { min-height: 0; width: 18px; height: 18px; }
+.adv { margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.adv summary { font-size: 14px; color: var(--accent); }
+.advgrid { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; margin-top: 8px; }
+.advgrid label { font-size: 13px; color: var(--sub); }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.row > input[type=text], .row > input[list] { flex: 1; min-width: 140px; }
 .szmark { font-size: 10px; color: var(--sub); margin-left: 3px; vertical-align: 1px; }
 .szmark.L { color: var(--accent); font-weight: 700; }
 .count { color: var(--sub); font-size: 13px; margin: 8px 2px; }
@@ -49,11 +61,19 @@ th { font-size: 12px; color: var(--sub); font-weight: 600; }
 th.sortable { cursor: pointer; }
 th.sorted { color: var(--accent); }
 td.l, th.l { text-align: left; }
+td.c, th.c { text-align: center; }
 .list tbody tr { cursor: pointer; }
 .list tbody tr:hover { background: var(--accent-bg); }
 .list td.name { position: sticky; left: 0; background: var(--card); }
 .list tbody tr:hover td.name { background: var(--accent-bg); }
-.tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--accent-bg); color: var(--accent); margin-left: 4px; vertical-align: 1px; }
+.mk { border: none; background: none; padding: 0 2px; min-height: 0; font-size: 15px; line-height: 1; color: var(--line); cursor: pointer; }
+.mk.fav.on { color: var(--star); }
+.mk.own.on { color: var(--up); }
+.mkbtn { min-height: 30px; padding: 2px 10px; font-size: 13px; }
+.mkbtn.on.fav { background: var(--star); border-color: var(--star); color: #fff; }
+.mkbtn.on.own { background: var(--up); border-color: var(--up); color: #fff; }
+.tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--accent-bg); color: var(--accent); margin-left: 4px; vertical-align: 1px; white-space: nowrap; }
+.tag.scout { background: var(--res2); color: var(--up); }
 .sub { color: var(--sub); font-size: 12px; }
 .title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .title h2 { font-size: 20px; margin: 0; }
@@ -61,14 +81,20 @@ td.l, th.l { text-align: left; }
 .seg button { border-radius: 0; min-width: 44px; }
 .seg button:first-child { border-radius: 8px 0 0 8px; }
 .seg button:last-child { border-radius: 0 8px 8px 0; }
-.form { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; }
-.form label { font-size: 13px; color: var(--sub); }
+.form { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; align-items: center; }
+.form > *, .filters > *, .fams > *, .skrow > *, .advgrid > * { min-width: 0; }
+.filters select, .fams select, .skrow select, .form > select, .advgrid select { width: 100%; }
+select { max-width: 100%; text-overflow: ellipsis; }
+.form label { font-size: 13px; color: var(--sub); white-space: nowrap; }
 .fams { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
 .fams.gp { grid-template-columns: repeat(4, 1fr); }
+.skrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-bottom: 6px; }
+.skrow:last-child { margin-bottom: 0; }
 @media (max-width: 560px) { .fams.gp { grid-template-columns: repeat(2, 1fr); } }
 .plusrow { display: flex; gap: 8px; align-items: center; }
 .plusrow input[type=range] { flex: 1; }
-.plusrow input[type=number] { width: 72px; }
+.plusrow input[type=number] { width: 64px; }
+.plusrow input[type=range] { min-width: 0; }
 .cap { font-weight: 700; font-size: 16px; }
 .up { color: var(--up); } .down { color: var(--down); }
 .note { font-size: 12px; color: var(--sub); margin: 8px 0 0; }
@@ -85,6 +111,28 @@ details ol { margin: 6px 0 0; padding-left: 20px; font-size: 13px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } .filters { grid-template-columns: 1fr 1fr; } }
 .empty { color: var(--sub); text-align: center; padding: 24px; }
+/* 配合ツリー */
+.tree .rc { margin: 6px 0 2px; font-size: 14px; }
+.tree .kids { margin-left: 6px; padding-left: 10px; border-left: 2px solid var(--line); }
+.tree details.tn { margin: 2px 0; }
+.tree details.tn > summary { padding: 3px 0; }
+.tree details.tn > .body { margin-left: 6px; padding-left: 10px; border-left: 2px solid var(--line); }
+.tree .leaf { padding: 3px 0 3px 18px; }
+.tree .places { font-size: 12px; color: var(--sub); margin: 2px 0 4px; }
+/* パーティ */
+.members { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.member { border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.member .top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.member .top .row { flex-wrap: nowrap; gap: 4px; }
+.member .seg button { min-width: 32px; }
+.member .stats { font-size: 12px; color: var(--sub); margin-top: 4px; }
+.slots { font-size: 13px; }
+.matrix td { text-align: center; font-size: 13px; }
+.matrix td.v { min-width: 44px; }
+.matrix tr.alert td.attr { background: var(--hl); font-weight: 700; }
+/* 所持 */
+.bar-bg { background: var(--line); border-radius: 4px; height: 8px; min-width: 80px; }
+.bar-fg { background: var(--up); border-radius: 4px; height: 8px; }
 .sm-only { display: none; }
 @media (max-width: 560px) {
   .sm-only { display: block; }
@@ -98,14 +146,19 @@ details ol { margin: 6px 0 0; padding-left: 20px; font-size: 13px; }
   .list[data-focus="agi"] .c-agi { display: table-cell !important; }
   .list[data-focus="wis"] .c-wis { display: table-cell !important; }
   .list[data-focus="sum"] .c-sum { display: table-cell !important; }
+  .advgrid { grid-template-columns: 1fr; gap: 4px; }
+  .advgrid label { margin-top: 6px; }
 }
 footer { max-width: 960px; margin: 0 auto; padding: 12px; color: var(--sub); font-size: 12px; }
 </style>
 </head>
 <body>
-<header><div class="bar"><h1><a href="#/">DQM4 モンスターDB</a></h1></div></header>
+<header><div class="bar"><h1><a href="#/">DQM4 モンスターDB</a></h1>
+  <nav id="nav"><a href="#/" data-r="list">一覧</a><a href="#/scout" data-r="scout">スカウト</a><a href="#/party" data-r="party">パーティ</a><a href="#/collection" data-r="collection">所持</a></nav>
+</div></header>
 <main id="app"></main>
 <footer id="foot"></footer>
+<datalist id="dl-names"></datalist>
 <script>
 const DATA = /*__DQM4_DATA__*/null;
 </script>
@@ -116,10 +169,11 @@ const S = DATA.stats;
 const LABEL = { hp: "HP", mp: "MP", atk: "攻撃", def: "守備", agi: "素早", wis: "賢さ" };
 const RANKS = ["G", "F", "E", "D", "C", "B", "A", "S", "X"];
 const FAMILIES = Object.keys(DATA.rules.familyTargets);
+const ACQ_METHODS = ["スカウト", "系統配合", "特殊配合", "4体配合", "タマゴ", "その他"];
 const byId = new Map(DATA.monsters.map(m => [m.id, m]));
 const byName = new Map(DATA.monsters.map(m => [m.n, m]));
 
-// ---------- 計算（dqm4scraper/statrules.py と同じ手順・同じ演算順） ----------
+// ---------- 上限計算（dqm4scraper/statrules.py と同じ手順・同じ演算順） ----------
 function familyBonusPercent(stat, parents, grandparents) {
   const T = DATA.rules.familyTargets, R = DATA.rules.rates;
   const gp = grandparents.filter(Boolean), pa = parents.filter(Boolean);
@@ -137,21 +191,36 @@ function actionMult(m, size) {
   const t = m.act[size];
   return t ? (DATA.rules.actionMult[t] ?? 1) : 1;
 }
+// スキルの能力上昇（「攻撃力+8」など）を SP まで合計する
+const BOOST_RE = /^(最大HP|最大MP|攻撃力|守備力|すばやさ|かしこさ)\+(\d+)$/;
+const BOOST_STAT = { "最大HP": "hp", "最大MP": "mp", "攻撃力": "atk", "守備力": "def", "すばやさ": "agi", "かしこさ": "wis" };
+function skillBoosts(skills) {
+  const out = Object.fromEntries(S.map(s => [s, 0]));
+  for (const { name, sp } of skills) {
+    const sk = DATA.skills[name];
+    if (!sk) continue;
+    for (const [esp, en] of sk.e) {
+      if (sp != null && esp != null && esp > sp) continue;
+      const mm = BOOST_RE.exec(en);
+      if (mm) out[BOOST_STAT[mm[1]]] += +mm[2];
+    }
+  }
+  return out;
+}
 function capsFor(m, o) {
-  // o: {size, seikaku, plus, parents[2], grandparents[4]}
+  // o: {size, seikaku, plus, parents[2], grandparents[4], skills[{name, sp}]}
   const pers = DATA.rules.personalities[o.seikaku] || {};
   const am = actionMult(m, o.size);
+  const boost = skillBoosts(o.skills || []);
   return S.map((st, i) => {
     const base = m.st[i], sm = DATA.rules.sizeMult[o.size + ":" + st];
     const bonus = familyBonusPercent(st, o.parents, o.grandparents);
     const p = pers[st] || 0;
-    return { st, base, sm, am, bonus, pers: p,
-             plain: calcCap(base, 0, 0, sm, am, 0),
-             cap: calcCap(base, bonus, o.plus, sm, am, p) };
+    const cap = calcCap(base, bonus, o.plus, sm, am, p);
+    return { st, base, sm, am, bonus, pers: p, plain: calcCap(base, 0, 0, sm, am, 0), cap, skill: boost[st], final: cap + boost[st] };
   });
 }
 function bestFamilies(stat) {
-  // 祖父母4体・両親2体の系統を自由に選べるとき、stat の系統ボーナスを最大にする組み合わせ
   let best = { v: -1 };
   const F = FAMILIES, n = F.length;
   for (let a = 0; a < n; a++) for (let b = a; b < n; b++) for (let c = b; c < n; c++) for (let d = c; d < n; d++) {
@@ -164,51 +233,23 @@ function bestFamilies(stat) {
   }
   return best;
 }
-window.DQM = { calcCap, familyBonusPercent, capsFor, bestFamilies, actionMult, data: DATA };
-
-// ---------- ユーティリティ ----------
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const kata = s => s.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
-const norm = s => kata(String(s).normalize("NFKC")).toLowerCase();
-const fam = f => f === "???" ? "？？？系" : f + "系";
-const link = m => `<a href="#/m/${m.id}">${esc(m.n)}</a>`;
-const signed = v => v > 0 ? "+" + v : v < 0 ? String(v) : "-";
-const app = document.getElementById("app");
-const store = {
-  get(k, d) { try { return JSON.parse(localStorage.getItem("dqm4:" + k)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem("dqm4:" + k, JSON.stringify(v)); } catch {} },
-};
-
-// 逆引き：このモンスターを親に使う配合
-const childrenOf = new Map();
-for (const m of DATA.monsters) for (const [kind, parents] of m.rc)
-  for (const pid of new Set(parents.map(p => p[1]).filter(x => x != null))) {
-    if (!childrenOf.has(pid)) childrenOf.set(pid, []);
-    childrenOf.get(pid).push({ child: m, kind, parents });
-  }
-
-// ---------- 一覧 ----------
-const listState = Object.assign({ q: "", fm: "", r: "", sort: "no", desc: false, mode: "base", msize: "best", mpers: true },
-                                store.get("list", {}));
-
-// 補正込みの最大上限（能力ごとに個別に最大化）: プラス値=ランク上限, 系統ボーナス=理論最大,
-// サイズ=指定 or S/L の高い方, 性格=その能力の補正が最大の性格（mpers のとき）
 let _best = null;
+const bestBonus = () => _best || (_best = Object.fromEntries(S.map(st => [st, bestFamilies(st).v])));
 const PERS_BEST = Object.fromEntries(S.map(st =>
   [st, Math.max(0, ...Object.values(DATA.rules.personalities).map(p => p[st] || 0))]));
 const _maxCache = new Map();
 function maxValues(m, msize, mpers) {
+  // 能力ごとに上限を最大化: プラス値=ランク上限, 系統ボーナス=理論最大, サイズ=指定 or 高い方, 性格=最大(mpers)
   if (!m.st) return null;
   const ck = m.id + ":" + msize + ":" + mpers;
   if (_maxCache.has(ck)) return _maxCache.get(ck);
-  if (!_best) _best = Object.fromEntries(S.map(st => [st, bestFamilies(st).v]));
-  const plus = DATA.rules.plusCaps[m.r] ?? 0;
+  const B = bestBonus(), plus = DATA.rules.plusCaps[m.r] ?? 0;
   const sizes = msize === "best" ? ["S", "L"] : [msize];
   const vals = [], szs = [];
   S.forEach((st, i) => {
     let bv = -Infinity, bs = null;
     for (const sz of sizes) {
-      const v = calcCap(m.st[i], _best[st], plus, DATA.rules.sizeMult[sz + ":" + st], actionMult(m, sz), mpers ? PERS_BEST[st] : 0);
+      const v = calcCap(m.st[i], B[st], plus, DATA.rules.sizeMult[sz + ":" + st], actionMult(m, sz), mpers ? PERS_BEST[st] : 0);
       if (v > bv) { bv = v; bs = sz; }
     }
     vals.push(bv); szs.push(bs);
@@ -217,17 +258,125 @@ function maxValues(m, msize, mpers) {
   _maxCache.set(ck, r);
   return r;
 }
-window.DQM.maxValues = maxValues;
+
+// ---------- ユーティリティ ----------
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const kata = s => s.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+const norm = s => kata(String(s ?? "").normalize("NFKC")).toLowerCase();
+const fam = f => f === "???" ? "？？？系" : f + "系";
+const link = m => `<a href="#/m/${m.id}">${esc(m.n)}</a>`;
+const signed = v => v > 0 ? "+" + v : v < 0 ? String(v) : "-";
+const app = document.getElementById("app");
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = JSON.parse(localStorage.getItem("dqm4:" + k)); return v ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("dqm4:" + k, JSON.stringify(v)); } catch {} },
+};
+const resOf = (m, size) => m.rs[size] || m.rs.list || m.rs.S || m.rs.L || null;
+document.getElementById("dl-names").innerHTML = DATA.monsters.map(m => `<option value="${esc(m.n)}">`).join("");
+
+// ---------- お気に入り・所持 ----------
+const marks = Object.assign({ own: {}, fav: {} }, store.get("marks", {}));
+const isMarked = (kind, id) => !!marks[kind][id];
+function toggleMark(kind, id) {
+  if (marks[kind][id]) delete marks[kind][id]; else marks[kind][id] = 1;
+  store.set("marks", marks);
+}
+const markIcons = m => `<button class="mk fav${isMarked("fav", m.id) ? " on" : ""}" data-mk="fav" data-id="${m.id}" title="お気に入り">★</button>` +
+  `<button class="mk own${isMarked("own", m.id) ? " on" : ""}" data-mk="own" data-id="${m.id}" title="所持">✔</button>`;
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-mk]");
+  if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const id = +b.dataset.id, kind = b.dataset.mk;
+  toggleMark(kind, id);
+  document.querySelectorAll(`[data-mk="${kind}"][data-id="${id}"]`).forEach(x => x.classList.toggle("on", isMarked(kind, id)));
+}, true);
+
+// ---------- スカウト場所の解析 ----------
+const SCOUT = [];  // {m, region, area, time, extra, raw}
+for (const m of DATA.monsters) for (const [k, d] of m.acq) if (k === "スカウト") {
+  const mm = /^(.+?)-(.+?)(?:\(([^)]*)\))?$/.exec(d);
+  const region = mm ? mm[1] : "その他", area = mm ? mm[2] : d;
+  const conds = mm && mm[3] ? mm[3].split("/") : [];
+  const time = ["昼夜", "昼", "夜"].includes(conds[0]) ? conds.shift() : "";
+  SCOUT.push({ m, region, area, time, extra: conds.join("・"), raw: d });
+}
+const scoutable = new Set(SCOUT.map(x => x.m.id));
+
+// 逆引き：このモンスターを親に使う配合（1レシピにつき1回）
+const childrenOf = new Map();
+for (const m of DATA.monsters) for (const [kind, parents] of m.rc)
+  for (const pid of new Set(parents.map(p => p[1]).filter(x => x != null))) {
+    if (!childrenOf.has(pid)) childrenOf.set(pid, []);
+    childrenOf.get(pid).push({ child: m, kind, parents });
+  }
+
+window.DQM = { calcCap, familyBonusPercent, capsFor, bestFamilies, actionMult, maxValues, skillBoosts, SCOUT, data: DATA };
+
+// =====================================================================
+// 一覧
+// =====================================================================
+const LIST_DEFAULT = { q: "", fm: "", r: "", sort: "no", desc: false, mode: "base", msize: "best", mpers: true,
+  mark: "", tr: "", trBase: false, res: [{ a: "", v: 50, sz: "any" }, { a: "", v: 50, sz: "any" }], sk: "", acq: "", adv: false };
+const listState = Object.assign(structuredClone(LIST_DEFAULT), store.get("list", {}));
+if (!Array.isArray(listState.res) || listState.res.length !== 2) listState.res = structuredClone(LIST_DEFAULT.res);
+
+function matchesAdvanced(m, st) {
+  if (st.mark === "own" && !isMarked("own", m.id)) return false;
+  if (st.mark === "notown" && isMarked("own", m.id)) return false;
+  if (st.mark === "fav" && !isMarked("fav", m.id)) return false;
+  if (st.tr) {
+    const q = norm(st.tr);
+    if (!m.tr.some(([n, lb]) => norm(n).includes(q) && (!st.trBase || lb !== "L追加"))) return false;
+  }
+  for (const c of st.res) {
+    if (!c.a) continue;
+    const i = DATA.resistAttrs.indexOf(c.a);
+    const sizes = c.sz === "any" ? Object.keys(m.rs) : [c.sz];
+    if (!sizes.some(sz => { const r = m.rs[sz] || (c.sz !== "any" ? m.rs.list : null); return r && r[i] != null && r[i] >= +c.v; })) return false;
+  }
+  if (st.sk) {
+    const q = norm(st.sk);
+    if (!m.sk.some(([n]) => norm(n).includes(q) || (DATA.skills[n]?.e || []).some(([, t]) => norm(t).includes(q)))) return false;
+  }
+  if (st.acq && !m.acq.some(([k]) => k === st.acq)) return false;
+  return true;
+}
+function advCount(st) {
+  return [st.tr, st.res[0].a, st.res[1].a, st.sk, st.acq].filter(Boolean).length;
+}
+
 function renderList() {
   const st = listState;
+  const resRow = i => `<div class="row">
+      <select class="ra" data-i="${i}"><option value="">耐性（指定なし）</option>${DATA.resistAttrs.map(a => `<option${st.res[i].a === a ? " selected" : ""}>${esc(a)}</option>`).join("")}</select>
+      <select class="rv" data-i="${i}">${[[-25, "-25以上"], [0, "0以上"], [25, "25以上（軽減）"], [50, "50以上（激減）"], [75, "75以上"], [100, "100以上（無効）"], [125, "125（吸収）"]].map(([v, l]) => `<option value="${v}"${+st.res[i].v === v ? " selected" : ""}>${l}</option>`).join("")}</select>
+      <select class="rs" data-i="${i}">${[["any", "SかL"], ["S", "Sサイズ"], ["L", "Lサイズ"]].map(([v, l]) => `<option value="${v}"${st.res[i].sz === v ? " selected" : ""}>${l}</option>`).join("")}</select></div>`;
+  const allTraits = Object.keys(DATA.traitDesc).sort();
+  const allSkillWords = [...new Set([...Object.keys(DATA.skills), ...Object.keys(DATA.tokugi)])].sort();
   app.innerHTML = `
   <div class="card">
     <div class="filters">
       <input type="search" id="q" placeholder="名前で検索（ひらがな可）" value="${esc(st.q)}" autocomplete="off">
       <select id="fm"><option value="">系統：すべて</option>${FAMILIES.map(f => `<option value="${esc(f)}"${st.fm === f ? " selected" : ""}>${esc(fam(f))}</option>`).join("")}</select>
       <select id="r"><option value="">ランク：すべて</option>${RANKS.map(r => `<option${st.r === r ? " selected" : ""}>${r}</option>`).join("")}</select>
+      <select id="mark">${[["", "印：すべて"], ["own", "所持のみ"], ["notown", "未所持のみ"], ["fav", "お気に入り"]].map(([v, l]) => `<option value="${v}"${st.mark === v ? " selected" : ""}>${l}</option>`).join("")}</select>
       <select id="sort">${[["no", "図鑑No順"], ...S.map(s => [s, LABEL[s] + "順"]), ["sum", "合計順"]].map(([v, l]) => `<option value="${v}"${st.sort === v ? " selected" : ""}>${l}</option>`).join("")}</select>
     </div>
+    <details class="adv" id="adv"${st.adv ? " open" : ""}><summary>詳しい条件（特性・耐性・スキル・入手方法）<span id="advn"></span></summary>
+      <div class="advgrid">
+        <label>特性</label><div class="row"><input id="tr" list="dl-traits" placeholder="例: メタルボディ" value="${esc(st.tr)}" autocomplete="off">
+          <label class="chk"><input type="checkbox" id="trBase"${st.trBase ? " checked" : ""}> 基本特性のみ</label></div>
+        <label>耐性</label><div>${resRow(0)}<div style="height:6px"></div>${resRow(1)}</div>
+        <label>スキル・特技</label><div class="row"><input id="sk" list="dl-skills" placeholder="例: ギガスラッシュ / 攻撃力アップ" value="${esc(st.sk)}" autocomplete="off"></div>
+        <label>入手方法</label><div class="row"><select id="acq"><option value="">指定なし</option>${ACQ_METHODS.map(a => `<option${st.acq === a ? " selected" : ""}>${a}</option>`).join("")}</select>
+          <button id="advclear" class="small">条件をクリア</button></div>
+      </div>
+      <p class="note">スキル・特技は、そのモンスターが最初から持っているスキル（とそのスキルで覚える特技）で探します。</p>
+      <datalist id="dl-traits">${allTraits.map(t => `<option value="${esc(t)}">`).join("")}</datalist>
+      <datalist id="dl-skills">${allSkillWords.map(t => `<option value="${esc(t)}">`).join("")}</datalist>
+    </details>
     <div class="modebar">
       <div class="seg" id="mode"><button data-v="base">基礎値</button><button data-v="max">最大上限</button></div>
       <span id="maxopts">
@@ -240,70 +389,154 @@ function renderList() {
     <div class="scroll"><table class="list" id="listtable"><thead><tr>
       <th class="l">モンスター</th><th>ランク</th>${S.map(s => `<th class="sortable c-${s}" data-k="${s}">${LABEL[s]}</th>`).join("")}<th class="sortable c-sum" data-k="sum">合計</th>
     </tr></thead><tbody id="rows"></tbody></table></div>
-    <p class="note sm-only">画面が狭いときは並び替え中の能力だけ表示します（図鑑No順では合計）。</p>
+    <p class="note sm-only">画面が狭いときは並び替え中の能力だけ表示します（図鑑No順では合計）。★＝お気に入り、✔＝所持（押すと切り替え）。</p>
   </div>`;
+
   const update = () => {
     store.set("list", st);
     const q = norm(st.q.trim());
-    let rows = DATA.monsters.filter(m =>
-      (!q || norm(m.n).includes(q)) && (!st.fm || m.fm === st.fm) && (!st.r || m.r === st.r));
     const isMax = st.mode === "max";
     const valsOf = m => !m.st ? null : isMax ? maxValues(m, st.msize, st.mpers).vals : m.st;
     const sum = a => a.reduce((x, y) => x + y, 0);
+    let rows = DATA.monsters.filter(m =>
+      (!q || norm(m.n).includes(q)) && (!st.fm || m.fm === st.fm) && (!st.r || m.r === st.r) && matchesAdvanced(m, st));
     const key = m => { const v = valsOf(m); return st.sort === "no" ? m.no : !v ? -1 : st.sort === "sum" ? sum(v) : v[S.indexOf(st.sort)]; };
-    document.querySelectorAll("#mode button").forEach(b => b.classList.toggle("on", b.dataset.v === st.mode));
-    document.getElementById("maxopts").style.display = isMax ? "" : "none";
-    document.getElementById("maxnote").style.display = isMax ? "" : "none";
-    document.getElementById("maxnote-p").style.display = st.mpers ? "" : "none";
-    document.getElementById("msize").value = st.msize;
-    document.getElementById("mpers").checked = st.mpers;
     const dir = st.sort === "no" ? (st.desc ? -1 : 1) : (st.desc ? 1 : -1);
     rows = rows.slice().sort((a, b) => (key(a) - key(b)) * dir || a.no - b.no);
-    document.getElementById("count").textContent = `${rows.length} 体`;
+    document.querySelectorAll("#mode button").forEach(b => b.classList.toggle("on", b.dataset.v === st.mode));
+    $("maxopts").style.display = isMax ? "" : "none";
+    $("maxnote").style.display = isMax ? "" : "none";
+    $("maxnote-p").style.display = st.mpers ? "" : "none";
+    $("msize").value = st.msize;
+    $("mpers").checked = st.mpers;
+    const n = advCount(st);
+    $("advn").textContent = n ? `（${n}件指定中）` : "";
+    $("count").textContent = `${rows.length} 体`;
     document.querySelectorAll("th.sortable").forEach(th => th.classList.toggle("sorted", th.dataset.k === st.sort));
-    document.getElementById("listtable").dataset.focus = st.sort === "no" ? "sum" : st.sort;
-    document.getElementById("rows").innerHTML = rows.length ? rows.map(m => `
-      <tr data-id="${m.id}"><td class="l name">${esc(m.n)}<div class="sub">No.${m.no} ${esc(fam(m.fm))}${m.col ? "・コラボ" : ""}${m.boss ? "・ボス" : ""}</div></td>
+    $("listtable").dataset.focus = st.sort === "no" ? "sum" : st.sort;
+    $("rows").innerHTML = rows.length ? rows.map(m => `
+      <tr data-id="${m.id}"><td class="l name">${esc(m.n)} ${markIcons(m)}<div class="sub">No.${m.no} ${esc(fam(m.fm))}${m.col ? "・コラボ" : ""}${m.boss ? "・ボス" : ""}</div></td>
       <td>${esc(m.r || "-")}</td>${m.st ? (() => {
         const v = valsOf(m), szs = isMax && st.msize === "best" ? maxValues(m, st.msize, st.mpers).szs : null;
         return v.map((x, i) => `<td class="c-${S[i]}">${x}${szs ? `<span class="szmark${szs[i] === "L" ? " L" : ""}">${szs[i]}</span>` : ""}</td>`).join("") + `<td class="c-sum">${sum(v)}</td>`;
       })() : `<td colspan="7" class="sub nodata">データなし</td>`}</tr>`).join("")
       : `<tr><td colspan="9" class="empty">見つかりません</td></tr>`;
   };
-  const on = (id, ev, f) => document.getElementById(id).addEventListener(ev, f);
+  const on = (id, ev, f) => $(id).addEventListener(ev, f);
   on("q", "input", e => { st.q = e.target.value; update(); });
   on("fm", "change", e => { st.fm = e.target.value; update(); });
   on("r", "change", e => { st.r = e.target.value; update(); });
+  on("mark", "change", e => { st.mark = e.target.value; update(); });
   on("sort", "change", e => { st.sort = e.target.value; st.desc = false; update(); });
   on("mode", "click", e => { if (e.target.dataset.v) { st.mode = e.target.dataset.v; update(); } });
   on("msize", "change", e => { st.msize = e.target.value; update(); });
   on("mpers", "change", e => { st.mpers = e.target.checked; update(); });
+  on("adv", "toggle", e => { st.adv = e.target.open; store.set("list", st); });
+  on("tr", "input", e => { st.tr = e.target.value.trim(); update(); });
+  on("trBase", "change", e => { st.trBase = e.target.checked; update(); });
+  on("sk", "input", e => { st.sk = e.target.value.trim(); update(); });
+  on("acq", "change", e => { st.acq = e.target.value; update(); });
+  document.querySelectorAll(".ra").forEach(s => s.addEventListener("change", () => { st.res[+s.dataset.i].a = s.value; update(); }));
+  document.querySelectorAll(".rv").forEach(s => s.addEventListener("change", () => { st.res[+s.dataset.i].v = +s.value; update(); }));
+  document.querySelectorAll(".rs").forEach(s => s.addEventListener("change", () => { st.res[+s.dataset.i].sz = s.value; update(); }));
+  on("advclear", "click", e => {
+    e.preventDefault();
+    Object.assign(st, { tr: "", trBase: false, res: structuredClone(LIST_DEFAULT.res), sk: "", acq: "" });
+    renderList();
+  });
   document.querySelectorAll("th.sortable").forEach(th => th.addEventListener("click", () => {
     if (st.sort === th.dataset.k) st.desc = !st.desc; else { st.sort = th.dataset.k; st.desc = false; }
-    document.getElementById("sort").value = st.sort; update();
+    $("sort").value = st.sort; update();
   }));
-  document.getElementById("rows").addEventListener("click", e => {
+  $("rows").addEventListener("click", e => {
     const tr = e.target.closest("tr[data-id]"); if (tr) location.hash = "#/m/" + tr.dataset.id;
   });
   update();
 }
 
-// ---------- 詳細 ----------
+// =====================================================================
+// 配合ツリー
+// =====================================================================
+function acqBadges(m) {
+  const kinds = new Set(m.acq.map(a => a[0]));
+  let s = `<span class="tag">${esc(m.r || "?")}</span>`;
+  if (kinds.has("スカウト")) s += `<span class="tag scout">スカウト可</span>`;
+  if (kinds.has("タマゴ")) s += `<span class="tag">タマゴ</span>`;
+  if (kinds.has("その他")) s += `<span class="tag">その他</span>`;
+  if (!m.rc.length && !kinds.has("スカウト")) s += `<span class="tag">配合なし</span>`;
+  return s;
+}
+function treeNode(m, anc) {
+  if (anc.includes(m.id)) return `<div class="leaf">${link(m)} <span class="sub">（上の段にも出てくるので省略）</span></div>`;
+  return `<details class="tn" data-id="${m.id}" data-anc="${anc.join(",")}"><summary>${esc(m.n)} ${acqBadges(m)} <a href="#/m/${m.id}" class="sub">詳細→</a></summary><div class="body"></div></details>`;
+}
+function treeBody(m, anc) {
+  const path = [...anc, m.id];
+  const places = SCOUT.filter(x => x.m === m);
+  const others = m.acq.filter(([k]) => k === "タマゴ" || k === "その他");
+  let h = "";
+  if (places.length) h += `<div class="places">スカウト：${places.slice(0, 4).map(x => esc(x.raw)).join(" ／ ")}${places.length > 4 ? ` ほか${places.length - 4}か所` : ""}</div>`;
+  if (others.length) h += `<div class="places">${others.map(([k, d]) => `${esc(k)}：${esc(d)}`).join(" ／ ")}</div>`;
+  for (const [kind, ps] of m.rc) {
+    h += `<div class="rc"><span class="tag" style="margin:0 6px 0 0">${esc(kind)}</span>${ps.map(([n, pid, note]) => esc(n) + (note ? `<span class="sub">(${esc(note)})</span>` : "")).join(" × ")}</div><div class="kids">`;
+    const seen = new Set();
+    for (const [n, pid, note] of ps) {
+      if (pid != null && byId.has(pid)) {
+        if (seen.has(pid)) continue;
+        seen.add(pid);
+        h += treeNode(byId.get(pid), path);
+      } else {
+        const f = n.replace(/系$/, "");
+        h += `<div class="leaf">${esc(n)} <span class="sub">— <a href="#/?fm=${encodeURIComponent(f === "？？？" ? "???" : f)}">この系統のモンスター</a>なら何でも</span></div>`;
+      }
+    }
+    h += `</div>`;
+  }
+  if (!m.rc.length && !places.length && !others.length) h += `<div class="sub">入手方法のデータがありません</div>`;
+  return h;
+}
+function attachTree(container) {
+  container.addEventListener("toggle", e => {
+    const d = e.target;
+    if (!d.matches || !d.matches("details.tn") || !d.open) return;
+    const body = d.querySelector(":scope > .body");
+    if (body.dataset.filled) return;
+    const anc = d.dataset.anc ? d.dataset.anc.split(",").map(Number) : [];
+    body.innerHTML = treeBody(byId.get(+d.dataset.id), anc);
+    body.dataset.filled = "1";
+  }, true);
+}
+
+// =====================================================================
+// 詳細
+// =====================================================================
 function renderDetail(m) {
   const maxPlus = DATA.rules.plusCaps[m.r] ?? 0;
   const saved = store.get("calc", {});
+  const ownSkills = m.sk.map(([n]) => n).filter(n => DATA.skills[n]);
+  const maxSp = n => Math.max(0, ...(DATA.skills[n]?.e || []).map(e => e[0] || 0));
   const o = {
     size: m.sz === "L" ? "L" : "S",
     seikaku: saved.seikaku && DATA.rules.personalities[saved.seikaku] ? saved.seikaku : "まじめ",
     plus: maxPlus, parents: ["", ""], grandparents: ["", "", "", ""],
+    skills: [0, 1, 2].map(i => ownSkills[i] ? { name: ownSkills[i], sp: maxSp(ownSkills[i]) } : { name: "", sp: null }),
   };
   const famSel = (cls, i) => `<select class="${cls}" data-i="${i}"><option value="">なし</option>${FAMILIES.map(f => `<option value="${esc(f)}">${esc(fam(f))}</option>`).join("")}</select>`;
+  const skillNames = Object.keys(DATA.skills).sort((a, b) => (DATA.skills[a].k || a).localeCompare(DATA.skills[b].k || b, "ja"));
+  const skSel = i => `<div class="skrow"><select class="sksel" data-i="${i}"><option value="">なし</option>
+      <optgroup label="このモンスターのスキル">${ownSkills.map(n => `<option>${esc(n)}</option>`).join("")}</optgroup>
+      <optgroup label="すべてのスキル">${skillNames.map(n => `<option>${esc(n)}</option>`).join("")}</optgroup></select>
+      <select class="spsel" data-i="${i}"></select></div>`;
   app.innerHTML = `
   <div class="card">
     <div class="title"><h2>${esc(m.n)}</h2><span class="sub">No.${m.no}</span>
       <span class="tag">${esc(fam(m.fm))}</span><span class="tag">${esc(m.r || "?")}ランク</span>
       ${m.sz ? `<span class="tag">初期サイズ${esc(m.sz)}</span>` : ""}${m.col ? `<span class="tag">コラボ</span>` : ""}${m.boss ? `<span class="tag">ボス</span>` : ""}</div>
-    <div class="sub" style="margin-top:4px"><a href="#/">← 一覧へ</a>${m.aid ? ` ・ <a href="https://gamewith.jp/monsters4/${esc(m.aid)}" target="_blank" rel="noopener">GameWith</a>` : ""}</div>
+    <div class="row" style="margin-top:6px">
+      <button class="mkbtn fav${isMarked("fav", m.id) ? " on" : ""}" data-mk="fav" data-id="${m.id}">★ お気に入り</button>
+      <button class="mkbtn own${isMarked("own", m.id) ? " on" : ""}" data-mk="own" data-id="${m.id}">✔ 所持</button>
+      <span class="sub"><a href="#/">← 一覧へ</a>${m.aid ? ` ・ <a href="https://gamewith.jp/monsters4/${esc(m.aid)}" target="_blank" rel="noopener">GameWith</a>` : ""}</span>
+    </div>
   </div>
   ${m.st ? `
   <div class="card" id="calc">
@@ -314,15 +547,17 @@ function renderDetail(m) {
       <label>プラス値</label><div class="plusrow"><input type="range" id="plusR" min="0" max="${maxPlus}"><input type="number" id="plus" min="0" max="${maxPlus}"><span class="sub">上限+${maxPlus}</span></div>
       <label>両親</label><div class="fams">${famSel("pa", 0)}${famSel("pa", 1)}</div>
       <label>祖父母</label><div class="fams gp">${[0, 1, 2, 3].map(i => famSel("gp", i)).join("")}</div>
-      <label>おまかせ</label><div style="display:flex;gap:6px;flex-wrap:wrap">
+      <label>おまかせ</label><div class="row">
         <select id="best"><option value="">系統ボーナスを最大にする能力…</option>${S.map(s => `<option value="${s}">${LABEL[s]}</option>`).join("")}</select>
         <button id="clear">系統クリア</button></div>
+      <label>スキル</label><div>${[0, 1, 2].map(skSel).join("")}</div>
     </div>
     <div class="scroll" style="margin-top:10px"><table><thead><tr>
-      <th class="l">能力</th><th>基礎</th><th class="hide-sm">サイズ×行動</th><th>系統B</th><th>性格</th><th>上限</th><th>基礎比</th>
+      <th class="l">能力</th><th>基礎</th><th class="hide-sm">サイズ×行動</th><th class="hide-sm">系統B</th><th>性格</th><th>上限</th><th>スキル</th><th>最終</th>
     </tr></thead><tbody id="caps"></tbody></table></div>
     <p class="note" id="actnote"></p>
-    <p class="note">上限 = 切り捨て(基礎 × (1 + 系統B% × プラス値 ÷ 100) × サイズ補正 × 行動回数補正) + 性格補正。スキル・アクセサリー・たねの分は含みません。</p>
+    <p class="note">上限 = 切り捨て(基礎 × (1 + 系統B% × プラス値 ÷ 100) × サイズ補正 × 行動回数補正) + 性格補正。
+      最終 = 上限 + スキルの能力上昇（たねで上限まで上げたときの詳細画面の数値。アクセサリーは含みません）。</p>
   </div>` : `<div class="card"><p class="sub">このモンスターは取得元にステータスの記載がありません。</p></div>`}
   <div class="grid2">
     <div class="card"><h2>特性</h2><ul class="plain">${m.tr.map(([n, label, lv]) => `
@@ -330,7 +565,7 @@ function renderDetail(m) {
       <div class="sub">${esc(DATA.traitDesc[n] || "")}</div></li>`).join("") || `<li class="sub">データなし</li>`}</ul></div>
     <div class="card"><h2>スキル</h2><ul class="plain">${m.sk.map(([n, kind]) => `
       <li><details><summary><b>${esc(n)}</b>${kind ? ` <span class="tag">${esc(kind)}</span>` : ""}</summary>
-      <ol>${(DATA.skills[n] || []).map(([sp, t]) => `<li>SP${sp ?? "?"}：${esc(t)}${DATA.tokugiDesc[t] ? ` <span class="sub">${esc(DATA.tokugiDesc[t])}</span>` : ""}</li>`).join("")}</ol></details></li>`).join("") || `<li class="sub">データなし</li>`}</ul></div>
+      <ol>${(DATA.skills[n]?.e || []).map(([sp, t]) => { const tk = DATA.tokugi[t]; return `<li>SP${sp ?? "?"}：${esc(t)}${tk && tk.mp ? ` <span class="sub">MP${tk.mp}</span>` : ""}${tk && tk.d ? ` <span class="sub">${esc(tk.d)}</span>` : ""}</li>`; }).join("")}</ol></details></li>`).join("") || `<li class="sub">データなし</li>`}</ul></div>
   </div>
   <div class="card"><h2>耐性</h2>${Object.keys(m.rs).length ? `
     <div class="seg" id="rsize" style="margin-bottom:8px">${["S", "L", "list"].filter(k => m.rs[k]).map(k => `<button data-v="${k}">${k === "list" ? "基本" : k}</button>`).join("")}</div>
@@ -339,69 +574,291 @@ function renderDetail(m) {
   <div class="grid2">
     <div class="card"><h2>入手方法</h2><ul class="plain">${m.acq.map(([k, d]) => `<li><span class="tag" style="margin:0 6px 0 0">${esc(k)}</span>${esc(d)}</li>`).join("") || `<li class="sub">データなし</li>`}
       ${m.dr.length ? `<li><span class="tag" style="margin:0 6px 0 0">ドロップ</span>${m.dr.map(([r, i]) => `${esc(i)}<span class="sub">(${esc(r)})</span>`).join("、")}</li>` : ""}</ul></div>
-    <div class="card"><h2>配合</h2><ul class="plain">${m.rc.map(([kind, ps]) => `<li><span class="tag" style="margin:0 6px 0 0">${esc(kind)}</span>${ps.map(([n, pid, note]) => (pid != null && byId.has(pid) ? link(byId.get(pid)) : esc(n)) + (note ? `<span class="sub">(${esc(note)})</span>` : "")).join(" × ")}</li>`).join("") || `<li class="sub">配合レシピなし</li>`}</ul>
-      ${(childrenOf.get(m.id) || []).length ? `<h2 style="margin-top:12px">このモンスターを使う配合</h2><ul class="plain">${childrenOf.get(m.id).map(({ child, kind, parents }) => `<li>${link(child)} <span class="sub">${esc(child.r)}ランク・${esc(kind)}</span><div class="sub">${parents.map(([n]) => esc(n)).join(" × ")}</div></li>`).join("")}</ul>` : ""}
-    </div>
+    <div class="card"><h2>このモンスターを使う配合</h2>${(childrenOf.get(m.id) || []).length ? `<ul class="plain">${childrenOf.get(m.id).map(({ child, kind, parents }) => `<li>${link(child)} <span class="sub">${esc(child.r)}ランク・${esc(kind)}</span><div class="sub">${parents.map(([n]) => esc(n)).join(" × ")}</div></li>`).join("")}</ul>` : `<p class="sub">なし</p>`}</div>
+  </div>
+  <div class="card tree" id="tree"><h2>作り方ツリー</h2>
+    <p class="note" style="margin:0 0 6px">親の名前を押すと、その親の作り方を開きます。<span class="tag scout">スカウト可</span>のモンスターはスカウトで集められます。</p>
+    ${treeBody(m, [])}
   </div>`;
+  attachTree($("tree"));
 
   if (m.rs && Object.keys(m.rs).length) {
     let rsz = m.rs[m.sz] ? m.sz : Object.keys(m.rs)[0];
     const drawRes = () => {
       document.querySelectorAll("#rsize button").forEach(b => b.classList.toggle("on", b.dataset.v === rsz));
-      document.getElementById("res").innerHTML = m.rs[rsz].map((v, i) =>
-        `<div class="r${v}"><span>${esc(DATA.resistAttrs[i])}</span><b>${v}</b></div>`).join("");
+      $("res").innerHTML = m.rs[rsz].map((v, i) => `<div class="r${v}"><span>${esc(DATA.resistAttrs[i])}</span><b>${v}</b></div>`).join("");
     };
-    document.getElementById("rsize").addEventListener("click", e => { if (e.target.dataset.v) { rsz = e.target.dataset.v; drawRes(); } });
+    $("rsize").addEventListener("click", e => { if (e.target.dataset.v) { rsz = e.target.dataset.v; drawRes(); } });
     drawRes();
   }
   if (!m.st) return;
 
+  const drawSpOptions = i => {
+    const sel = document.querySelector(`.spsel[data-i="${i}"]`), sk = o.skills[i];
+    const sps = [...new Set((DATA.skills[sk.name]?.e || []).map(e => e[0]).filter(x => x != null))].sort((a, b) => a - b);
+    sel.innerHTML = sk.name ? sps.map(sp => `<option value="${sp}">SP${sp}まで</option>`).join("") : `<option value="">-</option>`;
+    sel.disabled = !sk.name;
+    if (sk.name) sel.value = String(sk.sp ?? sps[sps.length - 1]);
+  };
   const draw = () => {
     store.set("calc", { seikaku: o.seikaku });
     document.querySelectorAll("#size button").forEach(b => b.classList.toggle("on", b.dataset.v === o.size));
-    document.getElementById("seikaku").value = o.seikaku;
-    document.getElementById("plus").value = o.plus;
-    document.getElementById("plusR").value = o.plus;
+    $("seikaku").value = o.seikaku;
+    $("plus").value = o.plus;
+    $("plusR").value = o.plus;
     document.querySelectorAll("select.pa").forEach(s => s.value = o.parents[+s.dataset.i]);
     document.querySelectorAll("select.gp").forEach(s => s.value = o.grandparents[+s.dataset.i]);
-    const rows = capsFor(m, o);
-    document.getElementById("caps").innerHTML = rows.map(r => {
-      const diff = r.cap - r.base;
-      return `<tr><td class="l">${LABEL[r.st]}</td><td>${r.base}</td><td class="sub hide-sm">×${r.sm}×${r.am}</td>
-        <td class="sub">${r.bonus ? +r.bonus.toFixed(4) + "%" : "-"}</td><td class="${r.pers > 0 ? "up" : r.pers < 0 ? "down" : "sub"}">${signed(r.pers)}</td>
-        <td class="cap">${r.cap}</td><td class="${diff > 0 ? "up" : diff < 0 ? "down" : "sub"}">${signed(diff)}</td></tr>`;
-    }).join("");
+    document.querySelectorAll("select.sksel").forEach(s => s.value = o.skills[+s.dataset.i].name);
+    const rows = capsFor(m, { ...o, skills: o.skills.filter(s => s.name) });
+    $("caps").innerHTML = rows.map(r => `<tr><td class="l">${LABEL[r.st]}</td><td>${r.base}</td><td class="sub hide-sm">×${r.sm}×${r.am}</td>
+        <td class="sub hide-sm">${r.bonus ? +r.bonus.toFixed(4) + "%" : "-"}</td><td class="${r.pers > 0 ? "up" : r.pers < 0 ? "down" : "sub"}">${signed(r.pers)}</td>
+        <td>${r.cap}</td><td class="${r.skill ? "up" : "sub"}">${r.skill ? "+" + r.skill : "-"}</td><td class="cap">${r.final}</td></tr>`).join("");
     const act = m.act[o.size];
-    document.getElementById("actnote").textContent = `${o.size}サイズ：HP/MP ×${DATA.rules.sizeMult[o.size + ":hp"]}・その他 ×${DATA.rules.sizeMult[o.size + ":atk"]}／行動回数 ${act || "1回行動"} ×${actionMult(m, o.size)}`;
+    $("actnote").textContent = `${o.size}サイズ：HP/MP ×${DATA.rules.sizeMult[o.size + ":hp"]}・その他 ×${DATA.rules.sizeMult[o.size + ":atk"]}／行動回数 ${act || "1回行動"} ×${actionMult(m, o.size)}`;
   };
-  document.getElementById("size").addEventListener("click", e => { if (e.target.dataset.v) { o.size = e.target.dataset.v; draw(); } });
-  document.getElementById("seikaku").addEventListener("change", e => { o.seikaku = e.target.value; draw(); });
+  $("size").addEventListener("click", e => { if (e.target.dataset.v) { o.size = e.target.dataset.v; draw(); } });
+  $("seikaku").addEventListener("change", e => { o.seikaku = e.target.value; draw(); });
   const setPlus = v => { o.plus = Math.max(0, Math.min(maxPlus, parseInt(v, 10) || 0)); draw(); };
-  document.getElementById("plus").addEventListener("change", e => setPlus(e.target.value));
-  document.getElementById("plusR").addEventListener("input", e => setPlus(e.target.value));
+  $("plus").addEventListener("change", e => setPlus(e.target.value));
+  $("plusR").addEventListener("input", e => setPlus(e.target.value));
   document.querySelectorAll("select.pa").forEach(s => s.addEventListener("change", () => { o.parents[+s.dataset.i] = s.value; draw(); }));
   document.querySelectorAll("select.gp").forEach(s => s.addEventListener("change", () => { o.grandparents[+s.dataset.i] = s.value; draw(); }));
-  document.getElementById("best").addEventListener("change", e => {
+  document.querySelectorAll("select.sksel").forEach(s => s.addEventListener("change", () => {
+    const i = +s.dataset.i; o.skills[i] = { name: s.value, sp: s.value ? maxSp(s.value) : null }; drawSpOptions(i); draw();
+  }));
+  document.querySelectorAll("select.spsel").forEach(s => s.addEventListener("change", () => { o.skills[+s.dataset.i].sp = +s.value; draw(); }));
+  $("best").addEventListener("change", e => {
     if (!e.target.value) return;
     const b = bestFamilies(e.target.value);
     o.parents = b.pa.slice(); o.grandparents = b.gp.slice(); o.plus = maxPlus;
     e.target.value = ""; draw();
   });
-  document.getElementById("clear").addEventListener("click", () => { o.parents = ["", ""]; o.grandparents = ["", "", "", ""]; draw(); });
+  $("clear").addEventListener("click", () => { o.parents = ["", ""]; o.grandparents = ["", "", "", ""]; draw(); });
+  [0, 1, 2].forEach(drawSpOptions);
   draw();
 }
 
-// ---------- ルーティング ----------
+// =====================================================================
+// スカウト逆引き
+// =====================================================================
+const scoutState = Object.assign({ region: "", area: "", time: "", q: "" }, store.get("scout", {}));
+function renderScout() {
+  const st = scoutState;
+  const regions = [...new Set(SCOUT.map(x => x.region))];
+  app.innerHTML = `
+  <div class="card"><h2>スカウト場所から探す</h2>
+    <div class="filters">
+      <select id="sregion"><option value="">地方：すべて</option>${regions.map(r => `<option${st.region === r ? " selected" : ""}>${esc(r)}</option>`).join("")}</select>
+      <select id="sarea"></select>
+      <select id="stime">${[["", "時間：すべて"], ["昼", "昼に出る"], ["夜", "夜に出る"]].map(([v, l]) => `<option value="${v}"${st.time === v ? " selected" : ""}>${l}</option>`).join("")}</select>
+      <input type="search" id="sq" placeholder="モンスター名で絞り込み" value="${esc(st.q)}" autocomplete="off" style="grid-column:auto">
+    </div>
+    <div class="count" id="scount"></div>
+    <div id="sresult"></div>
+  </div>`;
+  const drawAreas = () => {
+    const areas = [...new Set(SCOUT.filter(x => !st.region || x.region === st.region).map(x => x.area))];
+    if (st.area && !areas.includes(st.area)) st.area = "";
+    $("sarea").innerHTML = `<option value="">エリア：すべて</option>` + areas.map(a => `<option${st.area === a ? " selected" : ""}>${esc(a)}</option>`).join("");
+  };
+  const update = () => {
+    store.set("scout", st);
+    const q = norm(st.q.trim());
+    const hits = SCOUT.filter(x => (!st.region || x.region === st.region) && (!st.area || x.area === st.area) &&
+      (!st.time || x.time.includes(st.time) || x.time === "") && (!q || norm(x.m.n).includes(q)));
+    const groups = new Map();
+    for (const x of hits) {
+      const k = x.region + "｜" + x.area;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(x);
+    }
+    $("scount").textContent = `${new Set(hits.map(x => x.m.id)).size} 体 ・ ${groups.size} エリア`;
+    $("sresult").innerHTML = [...groups].map(([k, xs]) => `
+      <h2 style="margin:14px 0 4px">${esc(xs[0].region)} <span class="sub">›</span> ${esc(xs[0].area)}</h2>
+      <div class="scroll"><table><tbody>${xs.sort((a, b) => RANKS.indexOf(a.m.r) - RANKS.indexOf(b.m.r) || a.m.no - b.m.no).map(x => `
+        <tr><td class="l">${link(x.m)} ${markIcons(x.m)}</td><td class="c"><span class="tag">${esc(x.m.r)}</span></td>
+        <td class="l sub">${esc(x.time || "-")}</td><td class="l sub">${esc(x.extra)}</td></tr>`).join("")}</tbody></table></div>`).join("")
+      || `<p class="empty">見つかりません</p>`;
+  };
+  $("sregion").addEventListener("change", e => { st.region = e.target.value; st.area = ""; drawAreas(); update(); });
+  $("sarea").addEventListener("change", e => { st.area = e.target.value; update(); });
+  $("stime").addEventListener("change", e => { st.time = e.target.value; update(); });
+  $("sq").addEventListener("input", e => { st.q = e.target.value; update(); });
+  drawAreas();
+  update();
+}
+
+// =====================================================================
+// パーティ編成
+// =====================================================================
+const party = Object.assign({ cap: 4, members: [] }, store.get("party", {}));
+party.members = party.members.filter(x => byId.has(x.id));
+const slotsOf = ms => ms.reduce((a, x) => a + (x.size === "L" ? 2 : 1), 0);
+function renderParty() {
+  app.innerHTML = `
+  <div class="card"><h2>パーティ編成</h2>
+    <div class="row">
+      <input id="padd" list="dl-names" placeholder="モンスター名" autocomplete="off">
+      <div class="seg" id="paddsize"><button data-v="S" class="on">S</button><button data-v="L">L</button></div>
+      <button id="paddbtn">追加</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <span class="slots" id="pslots"></span>
+      <label class="sub">枠数 <select id="pcap">${[3, 4, 5, 6].map(n => `<option${party.cap === n ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+      <button id="pclear" class="small">全員はずす</button>
+    </div>
+    <p class="note" id="pmsg"></p>
+    <div class="members" id="pmembers" style="margin-top:8px"></div>
+  </div>
+  <div class="card"><h2>耐性の一覧</h2>
+    <div id="psummary"></div>
+    <div class="scroll"><table class="matrix" id="pmatrix"></table></div>
+    <div class="legend">-75/-25 弱点 ・ 25 軽減 ・ 50/75 激減 ・ 100 無効 ・ 125 吸収 ／ 黄色の行は2体以上が弱点の属性</div>
+  </div>`;
+  let addSize = "S";
+  const msg = t => { $("pmsg").textContent = t; };
+  const update = () => {
+    store.set("party", party);
+    const used = slotsOf(party.members);
+    $("pslots").innerHTML = `使用中 <b>${used}</b> / ${party.cap} 枠（Lサイズは2枠）`;
+    $("pmembers").innerHTML = party.members.map((x, i) => {
+      const m = byId.get(x.id);
+      const caps = m.st ? capsFor(m, { size: x.size, seikaku: "まじめ", plus: 0, parents: [], grandparents: [] }) : null;
+      return `<div class="member"><div class="top"><span>${link(m)} <span class="tag">${esc(m.r)}</span></span>
+        <span class="row"><span class="seg"><button class="small psz${x.size === "S" ? " on" : ""}" data-i="${i}" data-v="S">S</button><button class="small psz${x.size === "L" ? " on" : ""}" data-i="${i}" data-v="L">L</button></span>
+        <button class="small prm" data-i="${i}" title="はずす">✕</button></span></div>
+        <div class="stats">${caps ? caps.map(r => `${LABEL[r.st]} ${r.plain}`).join(" ・ ") : "ステータスなし"}</div>
+        <div class="stats">行動回数：${esc(m.act[x.size] || "1回行動")}</div></div>`;
+    }).join("") || `<p class="sub">まだいません。上でモンスターを追加してください。</p>`;
+    // 耐性マトリクス
+    const ms = party.members.map(x => ({ x, m: byId.get(x.id), r: resOf(byId.get(x.id), x.size) }));
+    if (!ms.length) { $("pmatrix").innerHTML = ""; $("psummary").innerHTML = ""; return; }
+    const rows = DATA.resistAttrs.map((a, i) => {
+      const vals = ms.map(y => y.r ? y.r[i] : null);
+      const weak = vals.filter(v => v != null && v < 0).length;
+      const best = Math.max(...vals.filter(v => v != null));
+      return { a, vals, weak, best };
+    });
+    $("pmatrix").innerHTML = `<thead><tr><th class="l">属性</th>${ms.map(y => `<th class="c">${esc(y.m.n)}<div class="sub">${y.x.size}</div></th>`).join("")}<th class="c">弱点</th></tr></thead>
+      <tbody>${rows.map(r => `<tr class="${r.weak >= 2 ? "alert" : ""}"><td class="l attr">${esc(r.a)}</td>${r.vals.map(v => `<td class="v${v == null ? "" : " r" + v}">${v ?? "-"}</td>`).join("")}<td class="c">${r.weak || ""}</td></tr>`).join("")}</tbody>`;
+    const many = rows.filter(r => r.weak >= 2), none = rows.filter(r => r.best <= 0);
+    $("psummary").innerHTML = `<ul class="plain" style="margin-bottom:8px">
+      <li><b>2体以上が弱点：</b>${many.length ? many.map(r => `${esc(r.a)}(${r.weak}体)`).join("、") : "なし"}</li>
+      <li><b>誰も軽減できない：</b>${none.length ? none.map(r => esc(r.a)).join("、") : "なし"}</li></ul>`;
+  };
+  $("paddsize").addEventListener("click", e => {
+    if (!e.target.dataset.v) return;
+    addSize = e.target.dataset.v;
+    document.querySelectorAll("#paddsize button").forEach(b => b.classList.toggle("on", b.dataset.v === addSize));
+  });
+  $("padd").addEventListener("change", e => {
+    const m = byName.get(e.target.value.trim());
+    if (m && m.sz) { addSize = m.sz === "L" ? "L" : "S"; document.querySelectorAll("#paddsize button").forEach(b => b.classList.toggle("on", b.dataset.v === addSize)); }
+  });
+  const add = () => {
+    const m = byName.get($("padd").value.trim());
+    if (!m) return msg("その名前のモンスターが見つかりません（候補から選んでください）");
+    if (slotsOf(party.members) + (addSize === "L" ? 2 : 1) > party.cap) return msg("枠が足りません");
+    party.members.push({ id: m.id, size: addSize });
+    $("padd").value = ""; msg(""); update();
+  };
+  $("paddbtn").addEventListener("click", add);
+  $("padd").addEventListener("keydown", e => { if (e.key === "Enter") add(); });
+  $("pcap").addEventListener("change", e => { party.cap = +e.target.value; update(); });
+  $("pclear").addEventListener("click", () => { party.members = []; msg(""); update(); });
+  $("pmembers").addEventListener("click", e => {
+    const b = e.target.closest("button[data-i]");
+    if (!b) return;
+    const i = +b.dataset.i;
+    if (b.classList.contains("prm")) { party.members.splice(i, 1); msg(""); }
+    else if (b.classList.contains("psz")) {
+      const next = party.members.map((x, j) => j === i ? { ...x, size: b.dataset.v } : x);
+      if (slotsOf(next) > party.cap) return msg("枠が足りないので L にできません");
+      party.members = next; msg("");
+    }
+    update();
+  });
+  update();
+}
+
+// =====================================================================
+// 所持・お気に入り
+// =====================================================================
+function renderCollection() {
+  const own = DATA.monsters.filter(m => isMarked("own", m.id)).length;
+  const fav = DATA.monsters.filter(m => isMarked("fav", m.id)).length;
+  const prog = (label, ms, href) => {
+    const n = ms.filter(m => isMarked("own", m.id)).length;
+    return `<tr><td class="l">${href ? `<a href="${href}">${esc(label)}</a>` : esc(label)}</td><td>${n} / ${ms.length}</td>
+      <td style="width:50%"><div class="bar-bg"><div class="bar-fg" style="width:${ms.length ? (100 * n / ms.length).toFixed(1) : 0}%"></div></div></td></tr>`;
+  };
+  app.innerHTML = `
+  <div class="card"><h2>所持・お気に入り</h2>
+    <p>所持 <b>${own}</b> / ${DATA.monsters.length} 体 ・ お気に入り <b>${fav}</b> 体</p>
+    <p class="note">一覧や詳細の ✔（所持）・★（お気に入り）で印を付けます。一覧の「印」で絞り込めます。
+      <a href="#/?mark=notown">未所持の一覧</a> ・ <a href="#/?mark=fav">お気に入りの一覧</a></p>
+  </div>
+  <div class="grid2">
+    <div class="card"><h2>ランク別</h2><table>${RANKS.map(r => prog(r + "ランク", DATA.monsters.filter(m => m.r === r), "#/?r=" + r + "&mark=notown")).join("")}</table></div>
+    <div class="card"><h2>系統別</h2><table>${FAMILIES.map(f => prog(fam(f), DATA.monsters.filter(m => m.fm === f), "#/?fm=" + encodeURIComponent(f) + "&mark=notown")).join("")}</table></div>
+  </div>
+  <div class="card"><h2>引っ越し（PC ⇔ スマホ）</h2>
+    <p class="note" style="margin-top:0">印とパーティはこのブラウザの中にだけ保存されます。別の端末へ移すときは、下の文字列をコピーして、移し先の同じ欄に貼り付けて「読み込む」を押してください。</p>
+    <textarea id="exp" rows="4" readonly></textarea>
+    <div class="row" style="margin:6px 0 12px"><button id="copy" class="small">コピー</button></div>
+    <textarea id="imp" rows="4" placeholder="ここに貼り付け"></textarea>
+    <div class="row" style="margin-top:6px"><button id="load" class="small">読み込む（今の内容は置き換わります）</button><span class="sub" id="impmsg"></span></div>
+  </div>`;
+  $("exp").value = JSON.stringify({ v: 1, own: Object.keys(marks.own).map(Number), fav: Object.keys(marks.fav).map(Number), party });
+  $("copy").addEventListener("click", async () => {
+    $("exp").select();
+    try { await navigator.clipboard.writeText($("exp").value); $("copy").textContent = "コピーしました"; }
+    catch { document.execCommand("copy"); $("copy").textContent = "コピーしました"; }
+  });
+  $("load").addEventListener("click", () => {
+    try {
+      const d = JSON.parse($("imp").value);
+      if (!d || d.v !== 1 || !Array.isArray(d.own) || !Array.isArray(d.fav)) throw new Error("形式が違います");
+      marks.own = Object.fromEntries(d.own.filter(id => byId.has(id)).map(id => [id, 1]));
+      marks.fav = Object.fromEntries(d.fav.filter(id => byId.has(id)).map(id => [id, 1]));
+      store.set("marks", marks);
+      if (d.party && Array.isArray(d.party.members)) {
+        party.cap = d.party.cap || 4;
+        party.members = d.party.members.filter(x => byId.has(x.id) && (x.size === "S" || x.size === "L"));
+        store.set("party", party);
+      }
+      renderCollection();
+    } catch (err) { $("impmsg").textContent = "読み込めませんでした：" + err.message; }
+  });
+}
+
+// =====================================================================
+// ルーティング
+// =====================================================================
 function route() {
-  const m = location.hash.match(/^#\/m\/(\d+)/);
-  const mon = m && byId.get(+m[1]);
-  if (mon) { document.title = mon.n + " - DQM4 モンスターDB"; renderDetail(mon); }
-  else { document.title = "DQM4 モンスターDB"; renderList(); }
+  const h = location.hash;
+  const mm = h.match(/^#\/m\/(\d+)/);
+  const mon = mm && byId.get(+mm[1]);
+  let r = "list";
+  if (mon) { r = "detail"; document.title = mon.n + " - DQM4 モンスターDB"; renderDetail(mon); }
+  else if (h.startsWith("#/scout")) { r = "scout"; document.title = "スカウト - DQM4 モンスターDB"; renderScout(); }
+  else if (h.startsWith("#/party")) { r = "party"; document.title = "パーティ - DQM4 モンスターDB"; renderParty(); }
+  else if (h.startsWith("#/collection")) { r = "collection"; document.title = "所持 - DQM4 モンスターDB"; renderCollection(); }
+  else {
+    const qi = h.indexOf("?");
+    if (qi >= 0) {
+      const p = new URLSearchParams(h.slice(qi + 1));
+      Object.assign(listState, structuredClone(LIST_DEFAULT), { sort: listState.sort, desc: listState.desc, mode: listState.mode, msize: listState.msize, mpers: listState.mpers });
+      for (const k of ["fm", "r", "mark", "q"]) if (p.has(k)) listState[k] = p.get(k);
+      history.replaceState(null, "", "#/");
+    }
+    document.title = "DQM4 モンスターDB"; renderList();
+  }
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("cur", a.dataset.r === r));
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", route);
-document.getElementById("foot").textContent =
-  `データ: GameWith（各自取得・個人利用） / ${DATA.monsters.length}体 / 作成 ${DATA.builtAt || ""}`;
+$("foot").textContent = `データ: GameWith（各自取得・個人利用） / ${DATA.monsters.length}体 / 作成 ${DATA.builtAt || ""}`;
 route();
 })();
 </script>
