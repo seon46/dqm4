@@ -29,7 +29,7 @@ pip install -r requirements.txt
 ```
 
 ```bash
-python -m dqm4scraper fetch-index        # 一覧・マスタ用の2ページを取得
+python -m dqm4scraper fetch-index        # 一覧・マスタ・補正ルールの4ページを取得
 ```
 
 ```bash
@@ -73,6 +73,8 @@ python -m dqm4scraper status             # 取得状況
 - `acquisitions` — 入手方法（スカウト / 系統配合 / 特殊配合 / 4体配合 / タマゴ / その他）
 - `recipes` / `recipe_parents` — 配合レシピ（親モンスターID・系統に解決済み）
 - `drops` — ドロップアイテム
+- `monster_stat_caps` — S/L 別の能力値上限（補正なし・系統ボーナス最大）
+- `personalities` / `stat_size_mult` / `stat_action_mult` / `family_bonus_targets` / `family_bonus_rates` / `plus_caps` — 上限計算の補正ルール
 
 ### クエリを実行する
 
@@ -92,6 +94,29 @@ py query.py
 
 最後の形は対話モードで、`sql>` に SQL を1行ずつ入力し、空行で終了します。
 クエリ例は [`queries/examples.sql`](queries/examples.sql) にあります（Mac/Linux では `py` を `python3` に読み替え）。
+
+### ステータス上限を計算する
+
+`stat.py` で、サイズ・行動回数・性格・系統ボーナス・プラス値を反映した能力値上限を計算します。
+
+```bash
+py stat.py メタルハンター
+```
+
+```bash
+py stat.py メタルハンター --size S --seikaku いのちしらず --plus 5 --parents 物質,ドラゴン --grandparents 物質,ドラゴン,悪魔,スライム
+```
+
+```bash
+py stat.py --list-seikaku
+```
+
+- `--plus` を省略するとランクのプラス値上限で計算します
+- 計算式は GameWith「[系統ボーナスの効果](https://gamewith.jp/monsters4/575829)」の手順どおりです：
+  `floor(基礎値 × (1 + 系統ボーナス合算% × プラス値 / 100) × サイズ補正 × 行動回数補正) + 性格補正`
+- スキル・アクセサリー・たねによる上昇は含みません
+- 補正値の表は `fetch-index` で取得した解説ページから `build-db` 時に読み取ります（リポジトリには含めていません）
+- 全モンスターの S/L 別の上限（補正なし／系統ボーナス理論最大）は `monster_stat_caps` テーブルにあります
 
 ### クエリ例
 

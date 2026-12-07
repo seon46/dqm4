@@ -97,3 +97,29 @@ CREATE TABLE IF NOT EXISTS drops (
 );
 
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+
+-- ===== ステータス上限の補正ルール（575832 / 575829 のページから読み取り） =====
+CREATE TABLE IF NOT EXISTS stat_size_mult (size TEXT, stat TEXT, mult REAL, PRIMARY KEY (size, stat));
+CREATE TABLE IF NOT EXISTS stat_action_mult (trait_name TEXT PRIMARY KEY, mult REAL);
+CREATE TABLE IF NOT EXISTS personalities (
+    name TEXT PRIMARY KEY, hp INTEGER, mp INTEGER, atk INTEGER, def INTEGER, agi INTEGER, wis INTEGER
+);
+CREATE TABLE IF NOT EXISTS family_bonus_targets (family TEXT, stat TEXT, PRIMARY KEY (family, stat));
+CREATE TABLE IF NOT EXISTS family_bonus_rates (kind TEXT PRIMARY KEY, percent REAL);  -- 祖父母/バラバラ/両親
+CREATE TABLE IF NOT EXISTS plus_caps (rank TEXT PRIMARY KEY, max_plus INTEGER);
+
+-- モンスター × サイズ × 能力 の上限（性格まじめ・スキル/アクセサリー抜き）
+CREATE TABLE IF NOT EXISTS monster_stat_caps (
+    monster_id   INTEGER NOT NULL REFERENCES monsters(id),
+    size         TEXT NOT NULL,        -- 'S' / 'L'
+    stat         TEXT NOT NULL,        -- hp, mp, atk, def, agi, wis
+    base         INTEGER NOT NULL,     -- 基礎上限値
+    action_trait TEXT,                 -- そのサイズで有効な行動回数特性（なければ NULL = 1回行動）
+    size_mult    REAL NOT NULL,
+    action_mult  REAL NOT NULL,
+    cap_plain    INTEGER NOT NULL,     -- 系統ボーナスなし
+    max_plus     INTEGER,              -- ランクのプラス値上限
+    bonus_max_percent REAL,            -- 系統ボーナス合算の理論最大(%)
+    cap_max      INTEGER,              -- 系統ボーナス最大 × プラス値上限
+    PRIMARY KEY (monster_id, size, stat)
+);

@@ -1,6 +1,6 @@
 """使い方:
 
-    python -m dqm4scraper fetch-index            # 一覧・マスタ (2ページ) を取得
+    python -m dqm4scraper fetch-index            # 一覧・マスタ・補正ルール (4ページ) を取得
     python -m dqm4scraper fetch-details --limit 5  # 個別ページを5件だけ取得
     python -m dqm4scraper fetch-details          # 未取得の個別ページを全部取得（確認あり）
     python -m dqm4scraper build-db               # キャッシュから data/dqm4.db を作成
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from .build import build, load_index
 from .fetcher import DATA_DIR, MIN_INTERVAL, USER_AGENT, DisallowedByRobots, Fetcher
-from .sources import INDEX_URL, MASTER_URL, monster_url
+from .sources import INDEX_PAGES, monster_url
 
 DB_PATH = DATA_DIR / "dqm4.db"
 
@@ -31,7 +31,7 @@ def _detail_urls(fetcher: Fetcher) -> list[str]:
 
 
 def cmd_fetch_index(fetcher: Fetcher, args) -> int:
-    for url in (INDEX_URL, MASTER_URL):
+    for url in INDEX_PAGES:
         state = "cached" if fetcher.is_cached(url) else "fetch"
         fetcher.fetch(url)
         print(f"[{state}] {url}")
@@ -75,7 +75,7 @@ def cmd_build_db(fetcher: Fetcher, args) -> int:
 
 
 def cmd_status(fetcher: Fetcher, args) -> int:
-    for url in (INDEX_URL, MASTER_URL):
+    for url in INDEX_PAGES:
         print(f"{'cached ' if fetcher.is_cached(url) else 'missing'} {url}")
     try:
         urls = _detail_urls(fetcher)

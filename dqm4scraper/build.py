@@ -10,7 +10,8 @@ from pathlib import Path
 from .detail import parse_detail
 from .fetcher import BASE_URL, Fetcher
 from .jsdata import extract_wmt
-from .sources import INDEX_URL, MASTER_URL, monster_url
+from .sources import FAMILY_BONUS_URL, INDEX_URL, MASTER_URL, STAT_CAP_URL, monster_url
+from .statrules import STATS, calc_cap, family_bonus_percent, norm_tilde, parse_rules
 
 # 一覧データ rs の並び（個別ページの attrN.png の N と一致することを確認済み）
 RESIST_ATTRS = ["火", "水", "風", "地", "爆発", "氷結", "電撃", "光", "闇", "弱体化",
@@ -137,6 +138,8 @@ def build(db_path: Path, fetcher: Fetcher) -> dict[str, int]:
             for rarity, item in detail.drops:
                 con.execute("INSERT INTO drops VALUES (?,?,?)", (mid, rarity, item))
 
+    stats["stat_caps"] = build_stat_caps(con, fetcher)
+
     con.executemany("INSERT INTO meta VALUES (?,?)", [
         ("source", BASE_URL + "/monsters4/"),
         ("built_at", dt.datetime.now().isoformat(timespec="seconds")),
@@ -145,3 +148,55 @@ def build(db_path: Path, fetcher: Fetcher) -> dict[str, int]:
     con.close()
     tmp.replace(db_path)
     return stats
+
+
+def best_family_bonus(stat: str, rules) -> float:
+    """祖父母4体・両親2体の系統を自由に選べるとしたときの系統ボーナス合算の最大(%)。"""
+    from itertools import combinations_with_replacement as cwr
+    fams = list(rules.family_targets)
+    best = 0.0
+    for gp in cwr(fams, 4):
+        for pa in cwr(fams, 2):
+            best = max(best, family_bonus_percent(stat, list(pa), list(gp), rules.family_targets,
+                                                  rules.rate_grandparent, rules.rate_mixed, rules.rate_parent))
+    return round(best, 6)
+
+
+def build_stat_caps(con: sqlite3.Connection, fetcher: Fetcher) -> int:
+    """補正ルールを読み込み、モンスターごとの能力値上限を計算する。ページ未取得なら 0。"""
+    if not (fetcher.is_cached(STAT_CAP_URL) and fetcher.is_cached(FAMILY_BONUS_URL)):
+        print("補正ルールのページが未取得のため、ステータス上限は計算しません（fetch-index を実行）")
+        return 0
+    rules = parse_rules(fetcher.fetch(STAT_CAP_URL), fetcher.fetch(FAMILY_BONUS_URL))
+    if rules.warnings:
+        raise ValueError(f"補正ルールの読み取りに失敗: {rules.warnings}")
+    con.executemany("INSERT INTO stat_size_mult VALUES (?,?,?)",
+                    [(sz, st, v) for (sz, st), v in rules.size_mult.items()])
+    con.executemany("INSERT INTO stat_action_mult VALUES (?,?)", list(rules.action_mult.items()))
+    con.executemany("INSERT INTO personalities VALUES (?,?,?,?,?,?,?)",
+                    [(n, *[d.get(st, 0) for st in STATS]) for n, d in rules.personalities.items()])
+    con.executemany("INSERT INTO family_bonus_targets VALUES (?,?)",
+                    [(f, st) for f, sts in rules.family_targets.items() for st in sorted(sts)])
+    con.executemany("INSERT INTO family_bonus_rates VALUES (?,?)", [
+        ("祖父母", rules.rate_grandparent), ("バラバラ", rules.rate_mixed), ("両親", rules.rate_parent)])
+    con.executemany("INSERT INTO plus_caps VALUES (?,?)", list(rules.plus_cap.items()))
+
+    best = {st: best_family_bonus(st, rules) for st in STATS}
+    n = 0
+    rows = con.execute("SELECT id, rank, hp, mp, atk, def, agi, wis FROM monsters WHERE hp IS NOT NULL").fetchall()
+    for mid, rank, *bases in rows:
+        traits = con.execute("SELECT name, size_label FROM monster_traits WHERE monster_id=?", (mid,)).fetchall()
+        for size in ("S", "L"):
+            active = [norm_tilde(nm) for nm, lb in traits
+                      if (lb or "").startswith("S") or (size == "L" and (lb or "").startswith("L"))]
+            action = next((t for t in active if t in rules.action_mult), None)
+            amult = rules.action_mult.get(action, 1.0) if action else 1.0
+            max_plus = rules.plus_cap.get(rank)
+            for st, base in zip(STATS, bases):
+                smult = rules.size_mult[(size, st)]
+                plain = calc_cap(base, 0, 0, smult, amult, 0)
+                cap_max = calc_cap(base, best[st], max_plus, smult, amult, 0) if max_plus is not None else None
+                con.execute("INSERT INTO monster_stat_caps VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                            (mid, size, st, base, action, smult, amult, plain, max_plus, best[st], cap_max))
+                n += 1
+    return n
