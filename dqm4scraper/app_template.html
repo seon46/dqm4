@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DQM4 モンスターDB</title>
+<style>
+:root {
+  --bg: #f6f7f9; --card: #fff; --text: #1d2330; --sub: #667085; --line: #e3e6eb;
+  --accent: #2f6fde; --accent-bg: #eaf1fd; --up: #137a3a; --down: #c2312b;
+  --weak: #fde8e7; --res1: #eef6ee; --res2: #d9efdc; --res3: #bfe3c4; --inv: #c9dcfa; --drain: #e5d6fb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #14171c; --card: #1d2128; --text: #e6e8ec; --sub: #98a2b3; --line: #2e333d;
+    --accent: #79a7ff; --accent-bg: #23324d; --up: #5cc98a; --down: #ff7b72;
+    --weak: #4a2423; --res1: #1f3324; --res2: #234029; --res3: #2a5233; --inv: #263a5c; --drain: #3b2c57;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", Meiryo, sans-serif; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+header { position: sticky; top: 0; z-index: 10; background: var(--card); border-bottom: 1px solid var(--line); }
+.bar { max-width: 960px; margin: 0 auto; padding: 8px 12px; display: flex; gap: 8px; align-items: center; }
+.bar h1 { font-size: 16px; margin: 0; white-space: nowrap; }
+.bar h1 a { color: var(--text); }
+main { max-width: 960px; margin: 0 auto; padding: 12px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+.card h2 { font-size: 15px; margin: 0 0 8px; }
+input, select, button { font: inherit; color: var(--text); background: var(--card);
+  border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; min-height: 36px; }
+button { cursor: pointer; }
+button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.filters { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.filters input[type=search] { grid-column: 1 / -1; }
+.count { color: var(--sub); font-size: 13px; margin: 8px 2px; }
+.scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+th { font-size: 12px; color: var(--sub); font-weight: 600; }
+th.sortable { cursor: pointer; }
+th.sorted { color: var(--accent); }
+td.l, th.l { text-align: left; }
+.list tbody tr { cursor: pointer; }
+.list tbody tr:hover { background: var(--accent-bg); }
+.list td.name { position: sticky; left: 0; background: var(--card); }
+.list tbody tr:hover td.name { background: var(--accent-bg); }
+.tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 4px; background: var(--accent-bg); color: var(--accent); margin-left: 4px; vertical-align: 1px; }
+.sub { color: var(--sub); font-size: 12px; }
+.title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+.title h2 { font-size: 20px; margin: 0; }
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; min-width: 44px; }
+.seg button:first-child { border-radius: 8px 0 0 8px; }
+.seg button:last-child { border-radius: 0 8px 8px 0; }
+.form { display: grid; grid-template-columns: auto 1fr; gap: 8px 10px; align-items: center; }
+.form label { font-size: 13px; color: var(--sub); }
+.fams { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.fams.gp { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 560px) { .fams.gp { grid-template-columns: repeat(2, 1fr); } }
+.plusrow { display: flex; gap: 8px; align-items: center; }
+.plusrow input[type=range] { flex: 1; }
+.plusrow input[type=number] { width: 72px; }
+.cap { font-weight: 700; font-size: 16px; }
+.up { color: var(--up); } .down { color: var(--down); }
+.note { font-size: 12px; color: var(--sub); margin: 8px 0 0; }
+ul.plain { list-style: none; margin: 0; padding: 0; }
+ul.plain li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+ul.plain li:last-child { border-bottom: none; }
+details summary { cursor: pointer; }
+details ol { margin: 6px 0 0; padding-left: 20px; font-size: 13px; }
+.res { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 4px; }
+.res div { border-radius: 6px; padding: 4px 6px; font-size: 12px; display: flex; justify-content: space-between; }
+.r-75, .r-25 { background: var(--weak); } .r25 { background: var(--res1); } .r50 { background: var(--res2); }
+.r75 { background: var(--res3); } .r100 { background: var(--inv); } .r125 { background: var(--drain); }
+.legend { font-size: 11px; color: var(--sub); margin-top: 6px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } .filters { grid-template-columns: 1fr 1fr; } }
+.empty { color: var(--sub); text-align: center; padding: 24px; }
+.sm-only { display: none; }
+@media (max-width: 560px) {
+  .sm-only { display: block; }
+  .hide-sm { display: none; }
+  th, td { padding: 6px 5px; }
+  .list th.sortable, .list td[class^="c-"] { display: none; }
+  .list[data-focus="hp"] .c-hp { display: table-cell !important; }
+  .list[data-focus="mp"] .c-mp { display: table-cell !important; }
+  .list[data-focus="atk"] .c-atk { display: table-cell !important; }
+  .list[data-focus="def"] .c-def { display: table-cell !important; }
+  .list[data-focus="agi"] .c-agi { display: table-cell !important; }
+  .list[data-focus="wis"] .c-wis { display: table-cell !important; }
+  .list[data-focus="sum"] .c-sum { display: table-cell !important; }
+}
+footer { max-width: 960px; margin: 0 auto; padding: 12px; color: var(--sub); font-size: 12px; }
+</style>
+</head>
+<body>
+<header><div class="bar"><h1><a href="#/">DQM4 モンスターDB</a></h1></div></header>
+<main id="app"></main>
+<footer id="foot"></footer>
+<script>
+const DATA = /*__DQM4_DATA__*/null;
+</script>
+<script>
+"use strict";
+(function () {
+const S = DATA.stats;
+const LABEL = { hp: "HP", mp: "MP", atk: "攻撃", def: "守備", agi: "素早", wis: "賢さ" };
+const RANKS = ["G", "F", "E", "D", "C", "B", "A", "S", "X"];
+const FAMILIES = Object.keys(DATA.rules.familyTargets);
+const byId = new Map(DATA.monsters.map(m => [m.id, m]));
+const byName = new Map(DATA.monsters.map(m => [m.n, m]));
+
+// ---------- 計算（dqm4scraper/statrules.py と同じ手順・同じ演算順） ----------
+function familyBonusPercent(stat, parents, grandparents) {
+  const T = DATA.rules.familyTargets, R = DATA.rules.rates;
+  const gp = grandparents.filter(Boolean), pa = parents.filter(Boolean);
+  let total = 0;
+  for (const f of gp) if ((T[f] || []).includes(stat)) total += R["祖父母"];
+  if (gp.length === 4 && new Set(gp).size === 4) total += R["バラバラ"];
+  for (const f of pa) if ((T[f] || []).includes(stat)) total += R["両親"];
+  return total;
+}
+function calcCap(base, bonusPercent, plus, sizeMult, actionMult, personality) {
+  const v = base + base * bonusPercent * plus / 100;
+  return Math.floor(v * sizeMult * actionMult + 1e-9) + personality;
+}
+function actionMult(m, size) {
+  const t = m.act[size];
+  return t ? (DATA.rules.actionMult[t] ?? 1) : 1;
+}
+function capsFor(m, o) {
+  // o: {size, seikaku, plus, parents[2], grandparents[4]}
+  const pers = DATA.rules.personalities[o.seikaku] || {};
+  const am = actionMult(m, o.size);
+  return S.map((st, i) => {
+    const base = m.st[i], sm = DATA.rules.sizeMult[o.size + ":" + st];
+    const bonus = familyBonusPercent(st, o.parents, o.grandparents);
+    const p = pers[st] || 0;
+    return { st, base, sm, am, bonus, pers: p,
+             plain: calcCap(base, 0, 0, sm, am, 0),
+             cap: calcCap(base, bonus, o.plus, sm, am, p) };
+  });
+}
+function bestFamilies(stat) {
+  // 祖父母4体・両親2体の系統を自由に選べるとき、stat の系統ボーナスを最大にする組み合わせ
+  let best = { v: -1 };
+  const F = FAMILIES, n = F.length;
+  for (let a = 0; a < n; a++) for (let b = a; b < n; b++) for (let c = b; c < n; c++) for (let d = c; d < n; d++) {
+    const gp = [F[a], F[b], F[c], F[d]];
+    for (let x = 0; x < n; x++) for (let y = x; y < n; y++) {
+      const pa = [F[x], F[y]];
+      const v = familyBonusPercent(stat, pa, gp);
+      if (v > best.v + 1e-12) best = { v, gp, pa };
+    }
+  }
+  return best;
+}
+window.DQM = { calcCap, familyBonusPercent, capsFor, bestFamilies, actionMult, data: DATA };
+
+// ---------- ユーティリティ ----------
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const kata = s => s.replace(/[ぁ-ゖ]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+const norm = s => kata(String(s).normalize("NFKC")).toLowerCase();
+const fam = f => f === "???" ? "？？？系" : f + "系";
+const link = m => `<a href="#/m/${m.id}">${esc(m.n)}</a>`;
+const signed = v => v > 0 ? "+" + v : v < 0 ? String(v) : "-";
+const app = document.getElementById("app");
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem("dqm4:" + k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("dqm4:" + k, JSON.stringify(v)); } catch {} },
+};
+
+// 逆引き：このモンスターを親に使う配合
+const childrenOf = new Map();
+for (const m of DATA.monsters) for (const [kind, parents] of m.rc)
+  for (const pid of new Set(parents.map(p => p[1]).filter(x => x != null))) {
+    if (!childrenOf.has(pid)) childrenOf.set(pid, []);
+    childrenOf.get(pid).push({ child: m, kind, parents });
+  }
+
+// ---------- 一覧 ----------
+const listState = store.get("list", { q: "", fm: "", r: "", sort: "no", desc: false });
+function renderList() {
+  const st = listState;
+  app.innerHTML = `
+  <div class="card">
+    <div class="filters">
+      <input type="search" id="q" placeholder="名前で検索（ひらがな可）" value="${esc(st.q)}" autocomplete="off">
+      <select id="fm"><option value="">系統：すべて</option>${FAMILIES.map(f => `<option value="${esc(f)}"${st.fm === f ? " selected" : ""}>${esc(fam(f))}</option>`).join("")}</select>
+      <select id="r"><option value="">ランク：すべて</option>${RANKS.map(r => `<option${st.r === r ? " selected" : ""}>${r}</option>`).join("")}</select>
+      <select id="sort">${[["no", "図鑑No順"], ...S.map(s => [s, LABEL[s] + "順"]), ["sum", "合計順"]].map(([v, l]) => `<option value="${v}"${st.sort === v ? " selected" : ""}>${l}</option>`).join("")}</select>
+    </div>
+    <div class="count" id="count"></div>
+    <div class="scroll"><table class="list" id="listtable"><thead><tr>
+      <th class="l">モンスター</th><th>ランク</th>${S.map(s => `<th class="sortable c-${s}" data-k="${s}">${LABEL[s]}</th>`).join("")}<th class="sortable c-sum" data-k="sum">合計</th>
+    </tr></thead><tbody id="rows"></tbody></table></div>
+    <p class="note sm-only">画面が狭いときは並び替え中の能力だけ表示します（図鑑No順では合計）。</p>
+  </div>`;
+  const update = () => {
+    store.set("list", st);
+    const q = norm(st.q.trim());
+    let rows = DATA.monsters.filter(m =>
+      (!q || norm(m.n).includes(q)) && (!st.fm || m.fm === st.fm) && (!st.r || m.r === st.r));
+    const key = m => st.sort === "no" ? m.no : !m.st ? -1 : st.sort === "sum" ? m.st.reduce((a, b) => a + b, 0) : m.st[S.indexOf(st.sort)];
+    const dir = st.sort === "no" ? (st.desc ? -1 : 1) : (st.desc ? 1 : -1);
+    rows = rows.slice().sort((a, b) => (key(a) - key(b)) * dir || a.no - b.no);
+    document.getElementById("count").textContent = `${rows.length} 体`;
+    document.querySelectorAll("th.sortable").forEach(th => th.classList.toggle("sorted", th.dataset.k === st.sort));
+    document.getElementById("listtable").dataset.focus = st.sort === "no" ? "sum" : st.sort;
+    document.getElementById("rows").innerHTML = rows.length ? rows.map(m => `
+      <tr data-id="${m.id}"><td class="l name">${esc(m.n)}<div class="sub">No.${m.no} ${esc(fam(m.fm))}${m.col ? "・コラボ" : ""}${m.boss ? "・ボス" : ""}</div></td>
+      <td>${esc(m.r || "-")}</td>${m.st ? m.st.map((v, i) => `<td class="c-${S[i]}">${v}</td>`).join("") + `<td class="c-sum">${m.st.reduce((a, b) => a + b, 0)}</td>` : `<td colspan="7" class="sub nodata">データなし</td>`}</tr>`).join("")
+      : `<tr><td colspan="9" class="empty">見つかりません</td></tr>`;
+  };
+  const on = (id, ev, f) => document.getElementById(id).addEventListener(ev, f);
+  on("q", "input", e => { st.q = e.target.value; update(); });
+  on("fm", "change", e => { st.fm = e.target.value; update(); });
+  on("r", "change", e => { st.r = e.target.value; update(); });
+  on("sort", "change", e => { st.sort = e.target.value; st.desc = false; update(); });
+  document.querySelectorAll("th.sortable").forEach(th => th.addEventListener("click", () => {
+    if (st.sort === th.dataset.k) st.desc = !st.desc; else { st.sort = th.dataset.k; st.desc = false; }
+    document.getElementById("sort").value = st.sort; update();
+  }));
+  document.getElementById("rows").addEventListener("click", e => {
+    const tr = e.target.closest("tr[data-id]"); if (tr) location.hash = "#/m/" + tr.dataset.id;
+  });
+  update();
+}
+
+// ---------- 詳細 ----------
+function renderDetail(m) {
+  const maxPlus = DATA.rules.plusCaps[m.r] ?? 0;
+  const saved = store.get("calc", {});
+  const o = {
+    size: m.sz === "L" ? "L" : "S",
+    seikaku: saved.seikaku && DATA.rules.personalities[saved.seikaku] ? saved.seikaku : "まじめ",
+    plus: maxPlus, parents: ["", ""], grandparents: ["", "", "", ""],
+  };
+  const famSel = (cls, i) => `<select class="${cls}" data-i="${i}"><option value="">なし</option>${FAMILIES.map(f => `<option value="${esc(f)}">${esc(fam(f))}</option>`).join("")}</select>`;
+  app.innerHTML = `
+  <div class="card">
+    <div class="title"><h2>${esc(m.n)}</h2><span class="sub">No.${m.no}</span>
+      <span class="tag">${esc(fam(m.fm))}</span><span class="tag">${esc(m.r || "?")}ランク</span>
+      ${m.sz ? `<span class="tag">初期サイズ${esc(m.sz)}</span>` : ""}${m.col ? `<span class="tag">コラボ</span>` : ""}${m.boss ? `<span class="tag">ボス</span>` : ""}</div>
+    <div class="sub" style="margin-top:4px"><a href="#/">← 一覧へ</a>${m.aid ? ` ・ <a href="https://gamewith.jp/monsters4/${esc(m.aid)}" target="_blank" rel="noopener">GameWith</a>` : ""}</div>
+  </div>
+  ${m.st ? `
+  <div class="card" id="calc">
+    <h2>ステータス上限</h2>
+    <div class="form">
+      <label>サイズ</label><div class="seg" id="size"><button data-v="S">S</button><button data-v="L">L</button></div>
+      <label>性格</label><select id="seikaku">${Object.keys(DATA.rules.personalities).map(p => `<option>${esc(p)}</option>`).join("")}</select>
+      <label>プラス値</label><div class="plusrow"><input type="range" id="plusR" min="0" max="${maxPlus}"><input type="number" id="plus" min="0" max="${maxPlus}"><span class="sub">上限+${maxPlus}</span></div>
+      <label>両親</label><div class="fams">${famSel("pa", 0)}${famSel("pa", 1)}</div>
+      <label>祖父母</label><div class="fams gp">${[0, 1, 2, 3].map(i => famSel("gp", i)).join("")}</div>
+      <label>おまかせ</label><div style="display:flex;gap:6px;flex-wrap:wrap">
+        <select id="best"><option value="">系統ボーナスを最大にする能力…</option>${S.map(s => `<option value="${s}">${LABEL[s]}</option>`).join("")}</select>
+        <button id="clear">系統クリア</button></div>
+    </div>
+    <div class="scroll" style="margin-top:10px"><table><thead><tr>
+      <th class="l">能力</th><th>基礎</th><th class="hide-sm">サイズ×行動</th><th>系統B</th><th>性格</th><th>上限</th><th>基礎比</th>
+    </tr></thead><tbody id="caps"></tbody></table></div>
+    <p class="note" id="actnote"></p>
+    <p class="note">上限 = 切り捨て(基礎 × (1 + 系統B% × プラス値 ÷ 100) × サイズ補正 × 行動回数補正) + 性格補正。スキル・アクセサリー・たねの分は含みません。</p>
+  </div>` : `<div class="card"><p class="sub">このモンスターは取得元にステータスの記載がありません。</p></div>`}
+  <div class="grid2">
+    <div class="card"><h2>特性</h2><ul class="plain">${m.tr.map(([n, label, lv]) => `
+      <li><b>${esc(n)}</b> <span class="tag">${esc(label === "L追加" ? "Lで追加" : "基本")}</span>${lv != null ? ` <span class="sub">Lv${lv}</span>` : ""}
+      <div class="sub">${esc(DATA.traitDesc[n] || "")}</div></li>`).join("") || `<li class="sub">データなし</li>`}</ul></div>
+    <div class="card"><h2>スキル</h2><ul class="plain">${m.sk.map(([n, kind]) => `
+      <li><details><summary><b>${esc(n)}</b>${kind ? ` <span class="tag">${esc(kind)}</span>` : ""}</summary>
+      <ol>${(DATA.skills[n] || []).map(([sp, t]) => `<li>SP${sp ?? "?"}：${esc(t)}${DATA.tokugiDesc[t] ? ` <span class="sub">${esc(DATA.tokugiDesc[t])}</span>` : ""}</li>`).join("")}</ol></details></li>`).join("") || `<li class="sub">データなし</li>`}</ul></div>
+  </div>
+  <div class="card"><h2>耐性</h2>${Object.keys(m.rs).length ? `
+    <div class="seg" id="rsize" style="margin-bottom:8px">${["S", "L", "list"].filter(k => m.rs[k]).map(k => `<button data-v="${k}">${k === "list" ? "基本" : k}</button>`).join("")}</div>
+    <div class="res" id="res"></div>
+    <div class="legend">-75/-25 弱点 ・ 25 軽減 ・ 50/75 激減 ・ 100 無効 ・ 125 吸収</div>` : `<p class="sub">データなし</p>`}</div>
+  <div class="grid2">
+    <div class="card"><h2>入手方法</h2><ul class="plain">${m.acq.map(([k, d]) => `<li><span class="tag" style="margin:0 6px 0 0">${esc(k)}</span>${esc(d)}</li>`).join("") || `<li class="sub">データなし</li>`}
+      ${m.dr.length ? `<li><span class="tag" style="margin:0 6px 0 0">ドロップ</span>${m.dr.map(([r, i]) => `${esc(i)}<span class="sub">(${esc(r)})</span>`).join("、")}</li>` : ""}</ul></div>
+    <div class="card"><h2>配合</h2><ul class="plain">${m.rc.map(([kind, ps]) => `<li><span class="tag" style="margin:0 6px 0 0">${esc(kind)}</span>${ps.map(([n, pid, note]) => (pid != null && byId.has(pid) ? link(byId.get(pid)) : esc(n)) + (note ? `<span class="sub">(${esc(note)})</span>` : "")).join(" × ")}</li>`).join("") || `<li class="sub">配合レシピなし</li>`}</ul>
+      ${(childrenOf.get(m.id) || []).length ? `<h2 style="margin-top:12px">このモンスターを使う配合</h2><ul class="plain">${childrenOf.get(m.id).map(({ child, kind, parents }) => `<li>${link(child)} <span class="sub">${esc(child.r)}ランク・${esc(kind)}</span><div class="sub">${parents.map(([n]) => esc(n)).join(" × ")}</div></li>`).join("")}</ul>` : ""}
+    </div>
+  </div>`;
+
+  if (m.rs && Object.keys(m.rs).length) {
+    let rsz = m.rs[m.sz] ? m.sz : Object.keys(m.rs)[0];
+    const drawRes = () => {
+      document.querySelectorAll("#rsize button").forEach(b => b.classList.toggle("on", b.dataset.v === rsz));
+      document.getElementById("res").innerHTML = m.rs[rsz].map((v, i) =>
+        `<div class="r${v}"><span>${esc(DATA.resistAttrs[i])}</span><b>${v}</b></div>`).join("");
+    };
+    document.getElementById("rsize").addEventListener("click", e => { if (e.target.dataset.v) { rsz = e.target.dataset.v; drawRes(); } });
+    drawRes();
+  }
+  if (!m.st) return;
+
+  const draw = () => {
+    store.set("calc", { seikaku: o.seikaku });
+    document.querySelectorAll("#size button").forEach(b => b.classList.toggle("on", b.dataset.v === o.size));
+    document.getElementById("seikaku").value = o.seikaku;
+    document.getElementById("plus").value = o.plus;
+    document.getElementById("plusR").value = o.plus;
+    document.querySelectorAll("select.pa").forEach(s => s.value = o.parents[+s.dataset.i]);
+    document.querySelectorAll("select.gp").forEach(s => s.value = o.grandparents[+s.dataset.i]);
+    const rows = capsFor(m, o);
+    document.getElementById("caps").innerHTML = rows.map(r => {
+      const diff = r.cap - r.base;
+      return `<tr><td class="l">${LABEL[r.st]}</td><td>${r.base}</td><td class="sub hide-sm">×${r.sm}×${r.am}</td>
+        <td class="sub">${r.bonus ? +r.bonus.toFixed(4) + "%" : "-"}</td><td class="${r.pers > 0 ? "up" : r.pers < 0 ? "down" : "sub"}">${signed(r.pers)}</td>
+        <td class="cap">${r.cap}</td><td class="${diff > 0 ? "up" : diff < 0 ? "down" : "sub"}">${signed(diff)}</td></tr>`;
+    }).join("");
+    const act = m.act[o.size];
+    document.getElementById("actnote").textContent = `${o.size}サイズ：HP/MP ×${DATA.rules.sizeMult[o.size + ":hp"]}・その他 ×${DATA.rules.sizeMult[o.size + ":atk"]}／行動回数 ${act || "1回行動"} ×${actionMult(m, o.size)}`;
+  };
+  document.getElementById("size").addEventListener("click", e => { if (e.target.dataset.v) { o.size = e.target.dataset.v; draw(); } });
+  document.getElementById("seikaku").addEventListener("change", e => { o.seikaku = e.target.value; draw(); });
+  const setPlus = v => { o.plus = Math.max(0, Math.min(maxPlus, parseInt(v, 10) || 0)); draw(); };
+  document.getElementById("plus").addEventListener("change", e => setPlus(e.target.value));
+  document.getElementById("plusR").addEventListener("input", e => setPlus(e.target.value));
+  document.querySelectorAll("select.pa").forEach(s => s.addEventListener("change", () => { o.parents[+s.dataset.i] = s.value; draw(); }));
+  document.querySelectorAll("select.gp").forEach(s => s.addEventListener("change", () => { o.grandparents[+s.dataset.i] = s.value; draw(); }));
+  document.getElementById("best").addEventListener("change", e => {
+    if (!e.target.value) return;
+    const b = bestFamilies(e.target.value);
+    o.parents = b.pa.slice(); o.grandparents = b.gp.slice(); o.plus = maxPlus;
+    e.target.value = ""; draw();
+  });
+  document.getElementById("clear").addEventListener("click", () => { o.parents = ["", ""]; o.grandparents = ["", "", "", ""]; draw(); });
+  draw();
+}
+
+// ---------- ルーティング ----------
+function route() {
+  const m = location.hash.match(/^#\/m\/(\d+)/);
+  const mon = m && byId.get(+m[1]);
+  if (mon) { document.title = mon.n + " - DQM4 モンスターDB"; renderDetail(mon); }
+  else { document.title = "DQM4 モンスターDB"; renderList(); }
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
+document.getElementById("foot").textContent =
+  `データ: GameWith（各自取得・個人利用） / ${DATA.monsters.length}体 / 作成 ${DATA.builtAt || ""}`;
+route();
+})();
+</script>
+</body>
+</html>

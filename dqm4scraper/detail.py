@@ -77,10 +77,10 @@ def _section(h: Tag | None) -> list[Tag]:
 
 
 def _split_hr(td: Tag) -> list[str]:
-    """<hr> 区切りのセルを項目のリストにする。"""
+    """<hr> / <br> 区切りのセルを項目のリストにする。"""
     parts, buf = [], []
     for node in td.children:
-        if isinstance(node, Tag) and node.name == "hr":
+        if isinstance(node, Tag) and node.name in ("hr", "br"):
             parts.append("".join(buf))
             buf = []
         else:
