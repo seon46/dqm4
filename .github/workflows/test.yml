@@ -1,0 +1,21 @@
+name: test
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unittest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      # 取得データ（data/）はリポジトリにないので、データが必要なテストは skip される。
+      # CI からサイトへアクセスすることはない。
+      - run: python -m unittest discover -s tests -v

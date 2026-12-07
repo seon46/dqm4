@@ -6,6 +6,7 @@
     python -m dqm4scraper update --older-than 30 # 30日より古いページだけ取り直す（確認あり）
     python -m dqm4scraper build-db               # キャッシュから data/dqm4.db を作成
     python -m dqm4scraper build-app              # DB から data/dqm4.html を作成
+    python -m dqm4scraper serve                  # スマホ（同じ Wi-Fi）から開けるように配信
     python -m dqm4scraper status                 # 取得状況
 """
 from __future__ import annotations
@@ -16,6 +17,7 @@ from pathlib import Path
 
 from .app import build_app
 from .build import build, load_index
+from .serve import serve
 from .fetcher import DATA_DIR, MIN_INTERVAL, USER_AGENT, DisallowedByRobots, Fetcher
 from .sources import INDEX_PAGES, monster_url
 
@@ -129,6 +131,11 @@ def cmd_build_app(fetcher, args) -> int:
     return 0
 
 
+def cmd_serve(fetcher, args) -> int:
+    serve(Path(args.html), "127.0.0.1" if args.local_only else "0.0.0.0", args.port)
+    return 0
+
+
 def cmd_status(fetcher: Fetcher, args) -> int:
     for url in INDEX_PAGES:
         print(f"{'cached ' if fetcher.is_cached(url) else 'missing'} {url}")
@@ -161,12 +168,16 @@ def main(argv: list[str] | None = None) -> int:
     ba = sub.add_parser("build-app", help="DB から単体 HTML アプリを作成（通信なし）")
     ba.add_argument("--db", default=str(DB_PATH))
     ba.add_argument("--out", default=str(APP_PATH))
+    sv = sub.add_parser("serve", help="dqm4.html を同じ Wi-Fi のスマホから開けるように配信")
+    sv.add_argument("--port", type=int, default=8000)
+    sv.add_argument("--html", default=str(APP_PATH))
+    sv.add_argument("--local-only", action="store_true", help="この PC からだけ開けるようにする")
     sub.add_parser("status", help="取得状況を表示")
     args = p.parse_args(argv)
 
-    fetcher = Fetcher(min_interval=args.interval)
+    fetcher = None if args.cmd in ("serve", "build-app") else Fetcher(min_interval=args.interval)
     handler = {"fetch-index": cmd_fetch_index, "fetch-details": cmd_fetch_details,
-               "update": cmd_update, "build-db": cmd_build_db, "build-app": cmd_build_app, "status": cmd_status}[args.cmd]
+               "update": cmd_update, "build-db": cmd_build_db, "build-app": cmd_build_app, "serve": cmd_serve, "status": cmd_status}[args.cmd]
     return handler(fetcher, args)
 
 

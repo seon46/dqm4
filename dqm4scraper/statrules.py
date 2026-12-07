@@ -44,6 +44,7 @@ class StatRules:
     rate_mixed: float = 0.0        # %（祖父母4体がバラバラのとき全能力）
     rate_parent: float = 0.0       # %（1体あたり）
     plus_cap: dict[str, int] = field(default_factory=dict)                  # ランク -> プラス値上限
+    plus_level: list[tuple[int, int, int]] = field(default_factory=list)    # (両親Lv合計の下限, 上限, 加算)
     warnings: list[str] = field(default_factory=list)
 
 
@@ -100,6 +101,11 @@ def parse_rules(cap_page_html: str, bonus_page_html: str) -> StatRules:
         elif head[:2] == ["ランク", "プラス値の上限"]:
             for row in rows[1:]:
                 r.plus_cap[row[0]] = int(_num(row[1]))
+        elif head[:2] == ["両親の合計レベル", "ボーナス"]:
+            for row in rows[1:]:
+                m = re.search(r"(\d+)\s*[〜～~-]\s*(\d+)", row[0])
+                if m:
+                    r.plus_level.append((int(m.group(1)), int(m.group(2)), int(_num(row[1]))))
     text = soup.get_text("\n")
     for attr, pat in [("rate_grandparent", r"祖父母は1体ごとに\+?([\d.]+)%"),
                       ("rate_parent", r"両親は1体ごとに\+?([\d.]+)%"),
@@ -112,7 +118,7 @@ def parse_rules(cap_page_html: str, bonus_page_html: str) -> StatRules:
 
     for name, d in [("size_mult", r.size_mult), ("action_mult", r.action_mult),
                     ("personalities", r.personalities), ("family_targets", r.family_targets),
-                    ("plus_cap", r.plus_cap)]:
+                    ("plus_cap", r.plus_cap), ("plus_level", r.plus_level)]:
         if not d:
             r.warnings.append(f"{name} not found")
     if len(r.size_mult) != 12:
@@ -138,3 +144,19 @@ def calc_cap(base: int, bonus_percent: float, plus: int, size_mult: float,
     """575829 の手順 ①〜④ で個体の能力値上限を計算する。"""
     v = base + base * bonus_percent * plus / 100
     return int(v * size_mult * action_mult + 1e-9) + personality
+
+
+def child_plus(parent_plus: list[int], level_sum: int, plus_level: list[tuple[int, int, int]],
+               rank_cap: int | None) -> tuple[int, bool]:
+    """子のプラス値 = 両親の高いほうのプラス値 + 両親のLv合計に応じた加算（ランク上限で頭打ち）。
+
+    戻り値の2つ目は、Lv合計が表の範囲を超えていて加算を表の最大値で代用したとき True。
+    """
+    add, beyond = 0, False
+    for lo, hi, b in plus_level:
+        if lo <= level_sum <= hi:
+            add = b
+    if plus_level and level_sum > max(hi for _, hi, _ in plus_level):
+        add, beyond = max(b for _, _, b in plus_level), True
+    v = max(parent_plus or [0]) + add
+    return (min(v, rank_cap) if rank_cap is not None else v), beyond

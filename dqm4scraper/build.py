@@ -189,6 +189,7 @@ def build_stat_caps(con: sqlite3.Connection, fetcher: Fetcher) -> int:
     con.executemany("INSERT INTO family_bonus_rates VALUES (?,?)", [
         ("祖父母", rules.rate_grandparent), ("バラバラ", rules.rate_mixed), ("両親", rules.rate_parent)])
     con.executemany("INSERT INTO plus_caps VALUES (?,?)", list(rules.plus_cap.items()))
+    con.executemany("INSERT INTO plus_level_bonus VALUES (?,?,?)", rules.plus_level)
 
     best = {st: best_family_bonus(st, rules) for st in STATS}
     n = 0

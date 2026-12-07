@@ -28,3 +28,18 @@ class StatRulesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ChildPlusTest(unittest.TestCase):
+    TABLE = [(20, 29, 1), (30, 39, 2), (40, 49, 3), (50, 59, 4), (60, 69, 5)]
+
+    def test_gamewith_example(self):
+        from dqm4scraper.statrules import child_plus
+        # 575829: Fランクの子、片親+4、両親Lv10ずつ(合計20)で+1 → 上限の+5
+        self.assertEqual(child_plus([4, 0], 20, self.TABLE, 5), (5, False))
+
+    def test_cap_and_beyond(self):
+        from dqm4scraper.statrules import child_plus
+        self.assertEqual(child_plus([3, 1], 15, self.TABLE, 10), (3, False))   # 20未満は加算なし
+        self.assertEqual(child_plus([8, 9], 65, self.TABLE, 10), (10, False))  # ランク上限で頭打ち
+        self.assertEqual(child_plus([0, 0], 120, self.TABLE, None), (5, True))  # 表の範囲外

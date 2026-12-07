@@ -77,6 +77,7 @@ def export_data(db_path: Path) -> dict:
             "familyTargets": targets,
             "rates": dict(_rows(con, "SELECT kind,percent FROM family_bonus_rates")),
             "plusCaps": dict(_rows(con, "SELECT rank,max_plus FROM plus_caps")),
+            "plusLevel": [list(r) for r in _rows(con, "SELECT min_level,max_level,bonus FROM plus_level_bonus ORDER BY min_level")],
         },
         "builtAt": dict(_rows(con, "SELECT key,value FROM meta")).get("built_at"),
     }

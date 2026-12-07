@@ -113,6 +113,7 @@ CREATE TABLE IF NOT EXISTS personalities (
 CREATE TABLE IF NOT EXISTS family_bonus_targets (family TEXT, stat TEXT, PRIMARY KEY (family, stat));
 CREATE TABLE IF NOT EXISTS family_bonus_rates (kind TEXT PRIMARY KEY, percent REAL);  -- 祖父母/バラバラ/両親
 CREATE TABLE IF NOT EXISTS plus_caps (rank TEXT PRIMARY KEY, max_plus INTEGER);
+CREATE TABLE IF NOT EXISTS plus_level_bonus (min_level INTEGER, max_level INTEGER, bonus INTEGER);  -- 両親のLv合計 → 子のプラス値加算
 
 -- モンスター × サイズ × 能力 の上限（性格まじめ・スキル/アクセサリー抜き）
 CREATE TABLE IF NOT EXISTS monster_stat_caps (
