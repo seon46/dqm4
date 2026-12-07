@@ -85,6 +85,13 @@ JOIN monsters m ON m.id = r.monster_id
 WHERE p.parent_monster_id = (SELECT id FROM monsters WHERE name = 'キングスライム');
 ```
 
+## 既知の制限
+
+- コラボモンスターの一部（ファミリナイトなど）は個別ページの構成が違い、基本情報の表がありません。
+  ランク・ステータスは一覧データから入るので DB には影響しません
+- コロコロゴンは GameWith 側にステータス・特性・耐性の情報がなく、名前・系統・入手方法のみです
+- 特性の `size_label` はページ表記のままです（`Sサイズ` = 基本特性、`L追加` = Lサイズ時に追加）
+
 ## テスト
 
 ```bash

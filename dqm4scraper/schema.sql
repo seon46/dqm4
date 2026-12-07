@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS monster_traits (
     position   INTEGER NOT NULL,
     trait_id   INTEGER REFERENCES traits(id),
     name       TEXT NOT NULL,
-    size_label TEXT,                    -- 'Sサイズ', 'L追加' など（ページ表記のまま）
+    size_label TEXT,                    -- ページ表記のまま。'Sサイズ'=基本特性, 'L追加'=Lサイズ時に追加
+                                        -- （初期サイズLのモンスターでも表記は同じ）
     level      INTEGER,                 -- 習得Lv
     PRIMARY KEY (monster_id, position)
 );
