@@ -35,6 +35,12 @@ button { cursor: pointer; }
 button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .filters { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 .filters input[type=search] { grid-column: 1 / -1; }
+.modebar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.modebar #maxopts { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.chk { display: inline-flex; gap: 4px; align-items: center; font-size: 14px; }
+.chk input { min-height: 0; width: 18px; height: 18px; }
+.szmark { font-size: 10px; color: var(--sub); margin-left: 3px; vertical-align: 1px; }
+.szmark.L { color: var(--accent); font-weight: 700; }
 .count { color: var(--sub); font-size: 13px; margin: 8px 2px; }
 .scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 table { border-collapse: collapse; width: 100%; }
@@ -182,7 +188,36 @@ for (const m of DATA.monsters) for (const [kind, parents] of m.rc)
   }
 
 // ---------- 一覧 ----------
-const listState = store.get("list", { q: "", fm: "", r: "", sort: "no", desc: false });
+const listState = Object.assign({ q: "", fm: "", r: "", sort: "no", desc: false, mode: "base", msize: "best", mpers: true },
+                                store.get("list", {}));
+
+// 補正込みの最大上限（能力ごとに個別に最大化）: プラス値=ランク上限, 系統ボーナス=理論最大,
+// サイズ=指定 or S/L の高い方, 性格=その能力の補正が最大の性格（mpers のとき）
+let _best = null;
+const PERS_BEST = Object.fromEntries(S.map(st =>
+  [st, Math.max(0, ...Object.values(DATA.rules.personalities).map(p => p[st] || 0))]));
+const _maxCache = new Map();
+function maxValues(m, msize, mpers) {
+  if (!m.st) return null;
+  const ck = m.id + ":" + msize + ":" + mpers;
+  if (_maxCache.has(ck)) return _maxCache.get(ck);
+  if (!_best) _best = Object.fromEntries(S.map(st => [st, bestFamilies(st).v]));
+  const plus = DATA.rules.plusCaps[m.r] ?? 0;
+  const sizes = msize === "best" ? ["S", "L"] : [msize];
+  const vals = [], szs = [];
+  S.forEach((st, i) => {
+    let bv = -Infinity, bs = null;
+    for (const sz of sizes) {
+      const v = calcCap(m.st[i], _best[st], plus, DATA.rules.sizeMult[sz + ":" + st], actionMult(m, sz), mpers ? PERS_BEST[st] : 0);
+      if (v > bv) { bv = v; bs = sz; }
+    }
+    vals.push(bv); szs.push(bs);
+  });
+  const r = { vals, szs };
+  _maxCache.set(ck, r);
+  return r;
+}
+window.DQM.maxValues = maxValues;
 function renderList() {
   const st = listState;
   app.innerHTML = `
@@ -193,6 +228,14 @@ function renderList() {
       <select id="r"><option value="">ランク：すべて</option>${RANKS.map(r => `<option${st.r === r ? " selected" : ""}>${r}</option>`).join("")}</select>
       <select id="sort">${[["no", "図鑑No順"], ...S.map(s => [s, LABEL[s] + "順"]), ["sum", "合計順"]].map(([v, l]) => `<option value="${v}"${st.sort === v ? " selected" : ""}>${l}</option>`).join("")}</select>
     </div>
+    <div class="modebar">
+      <div class="seg" id="mode"><button data-v="base">基礎値</button><button data-v="max">最大上限</button></div>
+      <span id="maxopts">
+        <select id="msize"><option value="best">S/Lの高い方</option><option value="S">Sサイズ</option><option value="L">Lサイズ</option></select>
+        <label class="chk"><input type="checkbox" id="mpers"> 性格込み</label>
+      </span>
+    </div>
+    <p class="note" id="maxnote">能力ごとに上限を最大にした値です（プラス値＝ランク上限、系統ボーナス＝最大<span id="maxnote-p">、性格＝その能力 +200</span>）。合計は各能力の最大値の和で、同時には達成できません。</p>
     <div class="count" id="count"></div>
     <div class="scroll"><table class="list" id="listtable"><thead><tr>
       <th class="l">モンスター</th><th>ランク</th>${S.map(s => `<th class="sortable c-${s}" data-k="${s}">${LABEL[s]}</th>`).join("")}<th class="sortable c-sum" data-k="sum">合計</th>
@@ -204,7 +247,16 @@ function renderList() {
     const q = norm(st.q.trim());
     let rows = DATA.monsters.filter(m =>
       (!q || norm(m.n).includes(q)) && (!st.fm || m.fm === st.fm) && (!st.r || m.r === st.r));
-    const key = m => st.sort === "no" ? m.no : !m.st ? -1 : st.sort === "sum" ? m.st.reduce((a, b) => a + b, 0) : m.st[S.indexOf(st.sort)];
+    const isMax = st.mode === "max";
+    const valsOf = m => !m.st ? null : isMax ? maxValues(m, st.msize, st.mpers).vals : m.st;
+    const sum = a => a.reduce((x, y) => x + y, 0);
+    const key = m => { const v = valsOf(m); return st.sort === "no" ? m.no : !v ? -1 : st.sort === "sum" ? sum(v) : v[S.indexOf(st.sort)]; };
+    document.querySelectorAll("#mode button").forEach(b => b.classList.toggle("on", b.dataset.v === st.mode));
+    document.getElementById("maxopts").style.display = isMax ? "" : "none";
+    document.getElementById("maxnote").style.display = isMax ? "" : "none";
+    document.getElementById("maxnote-p").style.display = st.mpers ? "" : "none";
+    document.getElementById("msize").value = st.msize;
+    document.getElementById("mpers").checked = st.mpers;
     const dir = st.sort === "no" ? (st.desc ? -1 : 1) : (st.desc ? 1 : -1);
     rows = rows.slice().sort((a, b) => (key(a) - key(b)) * dir || a.no - b.no);
     document.getElementById("count").textContent = `${rows.length} 体`;
@@ -212,7 +264,10 @@ function renderList() {
     document.getElementById("listtable").dataset.focus = st.sort === "no" ? "sum" : st.sort;
     document.getElementById("rows").innerHTML = rows.length ? rows.map(m => `
       <tr data-id="${m.id}"><td class="l name">${esc(m.n)}<div class="sub">No.${m.no} ${esc(fam(m.fm))}${m.col ? "・コラボ" : ""}${m.boss ? "・ボス" : ""}</div></td>
-      <td>${esc(m.r || "-")}</td>${m.st ? m.st.map((v, i) => `<td class="c-${S[i]}">${v}</td>`).join("") + `<td class="c-sum">${m.st.reduce((a, b) => a + b, 0)}</td>` : `<td colspan="7" class="sub nodata">データなし</td>`}</tr>`).join("")
+      <td>${esc(m.r || "-")}</td>${m.st ? (() => {
+        const v = valsOf(m), szs = isMax && st.msize === "best" ? maxValues(m, st.msize, st.mpers).szs : null;
+        return v.map((x, i) => `<td class="c-${S[i]}">${x}${szs ? `<span class="szmark${szs[i] === "L" ? " L" : ""}">${szs[i]}</span>` : ""}</td>`).join("") + `<td class="c-sum">${sum(v)}</td>`;
+      })() : `<td colspan="7" class="sub nodata">データなし</td>`}</tr>`).join("")
       : `<tr><td colspan="9" class="empty">見つかりません</td></tr>`;
   };
   const on = (id, ev, f) => document.getElementById(id).addEventListener(ev, f);
@@ -220,6 +275,9 @@ function renderList() {
   on("fm", "change", e => { st.fm = e.target.value; update(); });
   on("r", "change", e => { st.r = e.target.value; update(); });
   on("sort", "change", e => { st.sort = e.target.value; st.desc = false; update(); });
+  on("mode", "click", e => { if (e.target.dataset.v) { st.mode = e.target.dataset.v; update(); } });
+  on("msize", "change", e => { st.msize = e.target.value; update(); });
+  on("mpers", "change", e => { st.mpers = e.target.checked; update(); });
   document.querySelectorAll("th.sortable").forEach(th => th.addEventListener("click", () => {
     if (st.sort === th.dataset.k) st.desc = !st.desc; else { st.sort = th.dataset.k; st.desc = false; }
     document.getElementById("sort").value = st.sort; update();

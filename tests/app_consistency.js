@@ -21,6 +21,14 @@ const path = require('path');
       const b = best[stat];
       const x = D.capsFor(m, { size, seikaku: 'まじめ', plus: maxPlus, parents: b.pa, grandparents: b.gp }).find(r => r.st === stat).cap;
       if (p !== plain || x !== max) out.push([m.n, size, stat, plain, p, max, x]);
+      // 一覧の「最大上限」（サイズ指定・性格なし）も cap_max と一致すること
+      const lv = D.maxValues(m, size, false).vals[D.data.stats.indexOf(stat)];
+      if (lv !== max) out.push(['list', m.n, size, stat, max, lv]);
+      // S/Lの高い方・性格込み = max(S, L) + その能力の性格補正の最大
+      const both = D.maxValues(m, 'best', true).vals[D.data.stats.indexOf(stat)];
+      const s0 = D.maxValues(m, 'S', false).vals[D.data.stats.indexOf(stat)];
+      const l0 = D.maxValues(m, 'L', false).vals[D.data.stats.indexOf(stat)];
+      if (both !== Math.max(s0, l0) + 200) out.push(['best', m.n, stat, both, s0, l0]);
     }
     return out;
   }, rows);
