@@ -74,6 +74,25 @@ python -m dqm4scraper status             # 取得状況
 - `recipes` / `recipe_parents` — 配合レシピ（親モンスターID・系統に解決済み）
 - `drops` — ドロップアイテム
 
+### クエリを実行する
+
+`query.py` で SQL を実行して、結果を表で表示できます（DB は読み取り専用で開きます）。
+
+```bash
+py query.py "select name, rank from monsters where family='スライム'"
+```
+
+```bash
+py query.py -f queries/examples.sql
+```
+
+```bash
+py query.py
+```
+
+最後の形は対話モードで、`sql>` に SQL を1行ずつ入力し、空行で終了します。
+クエリ例は [`queries/examples.sql`](queries/examples.sql) にあります（Mac/Linux では `py` を `python3` に読み替え）。
+
 ### クエリ例
 
 ```sql
