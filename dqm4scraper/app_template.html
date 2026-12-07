@@ -111,6 +111,19 @@ details ol { margin: 6px 0 0; padding-left: 20px; font-size: 13px; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 @media (max-width: 720px) { .grid2 { grid-template-columns: 1fr; } .filters { grid-template-columns: 1fr 1fr; } }
 .empty { color: var(--sub); text-align: center; padding: 24px; }
+.mini { margin-top: 6px; }
+.mini summary { font-size: 12px; }
+.pgrid { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px; align-items: center; margin-top: 6px; }
+.pgrid label, .vgrid label { display: flex; gap: 4px; align-items: center; font-size: 13px; color: var(--sub); }
+.pgrid input, .vgrid input { width: 100%; min-width: 0; }
+.vgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+.vgrid label { flex-direction: column; align-items: stretch; gap: 2px; }
+.ditem { border-bottom: 1px solid var(--line); padding: 6px 0; }
+.ditem .dbody { font-size: 14px; padding: 4px 0 4px 16px; }
+.ditem .dbody p { margin: 4px 0; }
+table.cmp td, table.cmp th { text-align: right; }
+table.cmp th { vertical-align: top; }
+table.cmp th.l, table.cmp td.l { text-align: left; }
 /* 配合ツリー */
 .tree .rc { margin: 6px 0 2px; font-size: 14px; }
 .tree .kids { margin-left: 6px; padding-left: 10px; border-left: 2px solid var(--line); }
@@ -154,7 +167,7 @@ footer { max-width: 960px; margin: 0 auto; padding: 12px; color: var(--sub); fon
 </head>
 <body>
 <header><div class="bar"><h1><a href="#/">DQM4 モンスターDB</a></h1>
-  <nav id="nav"><a href="#/" data-r="list">一覧</a><a href="#/scout" data-r="scout">スカウト</a><a href="#/party" data-r="party">パーティ</a><a href="#/collection" data-r="collection">所持</a></nav>
+  <nav id="nav"><a href="#/" data-r="list">一覧</a><a href="#/scout" data-r="scout">スカウト</a><a href="#/party" data-r="party">パーティ</a><a href="#/compare" data-r="compare">比較<span id="cmpn"></span></a><a href="#/dict" data-r="dict">辞書</a><a href="#/collection" data-r="collection">所持</a></nav>
 </div></header>
 <main id="app"></main>
 <footer id="foot"></footer>
@@ -275,6 +288,42 @@ const store = {
 const resOf = (m, size) => m.rs[size] || m.rs.list || m.rs.S || m.rs.L || null;
 document.getElementById("dl-names").innerHTML = DATA.monsters.map(m => `<option value="${esc(m.n)}">`).join("");
 
+// ---------- 手入力ステータス（取得元に記載がないモンスター用） ----------
+const custom = store.get("customStats", {});
+function computeAct(m) {
+  // monster_stat_caps に無いモンスター（ステータスなし）は特性から行動回数を求める
+  const A = DATA.rules.actionMult;
+  const base = m.tr.filter(t => t[1] !== "L追加").map(t => t[0]).find(n => n in A) || null;
+  const lAdd = m.tr.filter(t => t[1] === "L追加").map(t => t[0]).find(n => n in A) || null;
+  return { S: base, L: base || lAdd };
+}
+function applyCustom() {
+  for (const m of DATA.monsters) {
+    if (m.customSt) { m.st = null; m.customSt = false; }
+    if (!m.st && Array.isArray(custom[m.id]) && custom[m.id].length === 6) {
+      m.st = custom[m.id].map(Number); m.customSt = true;
+      if (!m.act || !Object.keys(m.act).length) m.act = computeAct(m);
+    }
+  }
+  _maxCache.clear();
+}
+
+// ---------- 子のプラス値（dqm4scraper/statrules.py の child_plus と同じ） ----------
+function childPlus(parentPlus, levelSum, rankCap) {
+  const T = DATA.rules.plusLevel || [];
+  let add = 0, beyond = false;
+  for (const [lo, hi, b] of T) if (lo <= levelSum && levelSum <= hi) add = b;
+  if (T.length && levelSum > Math.max(...T.map(t => t[1]))) { add = Math.max(...T.map(t => t[2])); beyond = true; }
+  const v = Math.max(0, ...parentPlus) + add;
+  return { plus: rankCap != null ? Math.min(v, rankCap) : v, add, beyond };
+}
+
+// ---------- 育成メモ・比較リスト ----------
+const notes = store.get("notes", {});   // id -> {memo, goal}
+const compare = store.get("compare", []);  // [{id, size}]
+const saveNotes = () => store.set("notes", notes);
+const saveCompare = () => { store.set("compare", compare); const n = document.getElementById("cmpn"); if (n) n.textContent = compare.length ? `(${compare.length})` : ""; };
+
 // ---------- お気に入り・所持 ----------
 const marks = Object.assign({ own: {}, fav: {} }, store.get("marks", {}));
 const isMarked = (kind, id) => !!marks[kind][id];
@@ -312,7 +361,9 @@ for (const m of DATA.monsters) for (const [kind, parents] of m.rc)
     childrenOf.get(pid).push({ child: m, kind, parents });
   }
 
-window.DQM = { calcCap, familyBonusPercent, capsFor, bestFamilies, actionMult, maxValues, skillBoosts, SCOUT, data: DATA };
+window.DQM = { calcCap, familyBonusPercent, capsFor, bestFamilies, actionMult, maxValues, skillBoosts, childPlus, computeAct, SCOUT, data: DATA };
+applyCustom();
+const dictHref = (t, q) => `#/dict?t=${t}&q=${encodeURIComponent(q)}`;
 
 // =====================================================================
 // 一覧
@@ -326,6 +377,7 @@ function matchesAdvanced(m, st) {
   if (st.mark === "own" && !isMarked("own", m.id)) return false;
   if (st.mark === "notown" && isMarked("own", m.id)) return false;
   if (st.mark === "fav" && !isMarked("fav", m.id)) return false;
+  if (st.mark === "memo" && !notes[m.id]) return false;
   if (st.tr) {
     const q = norm(st.tr);
     if (!m.tr.some(([n, lb]) => norm(n).includes(q) && (!st.trBase || lb !== "L追加"))) return false;
@@ -361,7 +413,7 @@ function renderList() {
       <input type="search" id="q" placeholder="名前で検索（ひらがな可）" value="${esc(st.q)}" autocomplete="off">
       <select id="fm"><option value="">系統：すべて</option>${FAMILIES.map(f => `<option value="${esc(f)}"${st.fm === f ? " selected" : ""}>${esc(fam(f))}</option>`).join("")}</select>
       <select id="r"><option value="">ランク：すべて</option>${RANKS.map(r => `<option${st.r === r ? " selected" : ""}>${r}</option>`).join("")}</select>
-      <select id="mark">${[["", "印：すべて"], ["own", "所持のみ"], ["notown", "未所持のみ"], ["fav", "お気に入り"]].map(([v, l]) => `<option value="${v}"${st.mark === v ? " selected" : ""}>${l}</option>`).join("")}</select>
+      <select id="mark">${[["", "印：すべて"], ["own", "所持のみ"], ["notown", "未所持のみ"], ["fav", "お気に入り"], ["memo", "メモ・目標あり"]].map(([v, l]) => `<option value="${v}"${st.mark === v ? " selected" : ""}>${l}</option>`).join("")}</select>
       <select id="sort">${[["no", "図鑑No順"], ...S.map(s => [s, LABEL[s] + "順"]), ["sum", "合計順"]].map(([v, l]) => `<option value="${v}"${st.sort === v ? " selected" : ""}>${l}</option>`).join("")}</select>
     </div>
     <details class="adv" id="adv"${st.adv ? " open" : ""}><summary>詳しい条件（特性・耐性・スキル・入手方法）<span id="advn"></span></summary>
@@ -415,7 +467,7 @@ function renderList() {
     document.querySelectorAll("th.sortable").forEach(th => th.classList.toggle("sorted", th.dataset.k === st.sort));
     $("listtable").dataset.focus = st.sort === "no" ? "sum" : st.sort;
     $("rows").innerHTML = rows.length ? rows.map(m => `
-      <tr data-id="${m.id}"><td class="l name">${esc(m.n)} ${markIcons(m)}<div class="sub">No.${m.no} ${esc(fam(m.fm))}${m.col ? "・コラボ" : ""}${m.boss ? "・ボス" : ""}</div></td>
+      <tr data-id="${m.id}"><td class="l name">${esc(m.n)} ${markIcons(m)}<div class="sub">No.${m.no} ${esc(fam(m.fm))}${m.col ? "・コラボ" : ""}${m.boss ? "・ボス" : ""}${m.customSt ? "・手入力" : ""}</div></td>
       <td>${esc(m.r || "-")}</td>${m.st ? (() => {
         const v = valsOf(m), szs = isMax && st.msize === "best" ? maxValues(m, st.msize, st.mpers).szs : null;
         return v.map((x, i) => `<td class="c-${S[i]}">${x}${szs ? `<span class="szmark${szs[i] === "L" ? " L" : ""}">${szs[i]}</span>` : ""}</td>`).join("") + `<td class="c-sum">${sum(v)}</td>`;
@@ -535,6 +587,7 @@ function renderDetail(m) {
     <div class="row" style="margin-top:6px">
       <button class="mkbtn fav${isMarked("fav", m.id) ? " on" : ""}" data-mk="fav" data-id="${m.id}">★ お気に入り</button>
       <button class="mkbtn own${isMarked("own", m.id) ? " on" : ""}" data-mk="own" data-id="${m.id}">✔ 所持</button>
+      <button class="mkbtn" id="addcmp">${compare.some(x => x.id === m.id) ? "比較中" : "＋ 比較に追加"}</button>
       <span class="sub"><a href="#/">← 一覧へ</a>${m.aid ? ` ・ <a href="https://gamewith.jp/monsters4/${esc(m.aid)}" target="_blank" rel="noopener">GameWith</a>` : ""}</span>
     </div>
   </div>
@@ -544,7 +597,15 @@ function renderDetail(m) {
     <div class="form">
       <label>サイズ</label><div class="seg" id="size"><button data-v="S">S</button><button data-v="L">L</button></div>
       <label>性格</label><select id="seikaku">${Object.keys(DATA.rules.personalities).map(p => `<option>${esc(p)}</option>`).join("")}</select>
-      <label>プラス値</label><div class="plusrow"><input type="range" id="plusR" min="0" max="${maxPlus}"><input type="number" id="plus" min="0" max="${maxPlus}"><span class="sub">上限+${maxPlus}</span></div>
+      <label>プラス値</label><div><div class="plusrow"><input type="range" id="plusR" min="0" max="${maxPlus}"><input type="number" id="plus" min="0" max="${maxPlus}"><span class="sub">上限+${maxPlus}</span></div>
+        <details class="mini" id="pcalc"><summary class="sub">両親から子のプラス値を計算</summary>
+          <div class="pgrid">
+            <span class="sub">親1</span><label>+<input type="number" id="pp1" min="0" value="0"></label><label>Lv<input type="number" id="pl1" min="1" value="10"></label>
+            <span class="sub">親2</span><label>+<input type="number" id="pp2" min="0" value="0"></label><label>Lv<input type="number" id="pl2" min="1" value="10"></label>
+          </div>
+          <div class="row" style="margin-top:6px"><span id="presult"></span><button id="puse" class="small">この値を使う</button></div>
+          <p class="note">子のプラス値 = 両親の高いほうのプラス値 + 両親のLv合計に応じた加算（ランク上限まで）。</p>
+        </details></div>
       <label>両親</label><div class="fams">${famSel("pa", 0)}${famSel("pa", 1)}</div>
       <label>祖父母</label><div class="fams gp">${[0, 1, 2, 3].map(i => famSel("gp", i)).join("")}</div>
       <label>おまかせ</label><div class="row">
@@ -556,15 +617,26 @@ function renderDetail(m) {
       <th class="l">能力</th><th>基礎</th><th class="hide-sm">サイズ×行動</th><th class="hide-sm">系統B</th><th>性格</th><th>上限</th><th>スキル</th><th>最終</th>
     </tr></thead><tbody id="caps"></tbody></table></div>
     <p class="note" id="actnote"></p>
+    <details class="mini" id="verify"><summary class="sub">ゲームの値と比べる（照合）</summary>
+      <p class="note" style="margin-top:4px">ゲームの詳細画面の数値（たねで上限まで上げた状態、アクセサリーなし）を入れると、上の「最終」との差を表示します。条件（サイズ・性格・プラス値・家系・スキル）はゲームと同じにしてください。</p>
+      <div class="vgrid">${S.map(st => `<label>${LABEL[st]}<input type="number" class="vin" data-st="${st}" min="0"></label>`).join("")}</div>
+      <div id="vresult" class="note"></div>
+    </details>
     <p class="note">上限 = 切り捨て(基礎 × (1 + 系統B% × プラス値 ÷ 100) × サイズ補正 × 行動回数補正) + 性格補正。
       最終 = 上限 + スキルの能力上昇（たねで上限まで上げたときの詳細画面の数値。アクセサリーは含みません）。</p>
-  </div>` : `<div class="card"><p class="sub">このモンスターは取得元にステータスの記載がありません。</p></div>`}
+  </div>` : ""}
+  ${!m.st || m.customSt ? `<div class="card" id="custom"><h2>ステータスの手入力</h2>
+    <p class="note" style="margin-top:0">${m.customSt ? "このモンスターは手入力した基礎上限値で計算しています。" : "このモンスターは取得元にステータスの記載がありません。"}
+      基礎上限値（サイズS・性格まじめ・プラス値0・家系なしの上限）を入れると、上限計算・一覧・比較に使えます。値はこのブラウザにだけ保存されます。</p>
+    <div class="vgrid">${S.map((st, i) => `<label>${LABEL[st]}<input type="number" class="cin" data-i="${i}" min="0" value="${m.customSt ? m.st[i] : ""}"></label>`).join("")}</div>
+    <div class="row" style="margin-top:8px"><button id="csave" class="small">保存</button>${m.customSt ? `<button id="cdel" class="small">手入力を削除</button>` : ""}<span class="sub" id="cmsg"></span></div>
+  </div>` : ""}
   <div class="grid2">
     <div class="card"><h2>特性</h2><ul class="plain">${m.tr.map(([n, label, lv]) => `
-      <li><b>${esc(n)}</b> <span class="tag">${esc(label === "L追加" ? "Lで追加" : "基本")}</span>${lv != null ? ` <span class="sub">Lv${lv}</span>` : ""}
+      <li><a href="${dictHref("trait", n)}"><b>${esc(n)}</b></a> <span class="tag">${esc(label === "L追加" ? "Lで追加" : "基本")}</span>${lv != null ? ` <span class="sub">Lv${lv}</span>` : ""}
       <div class="sub">${esc(DATA.traitDesc[n] || "")}</div></li>`).join("") || `<li class="sub">データなし</li>`}</ul></div>
     <div class="card"><h2>スキル</h2><ul class="plain">${m.sk.map(([n, kind]) => `
-      <li><details><summary><b>${esc(n)}</b>${kind ? ` <span class="tag">${esc(kind)}</span>` : ""}</summary>
+      <li><details><summary><b>${esc(n)}</b>${kind ? ` <span class="tag">${esc(kind)}</span>` : ""} <a class="sub" href="${dictHref("skill", n)}">辞書→</a></summary>
       <ol>${(DATA.skills[n]?.e || []).map(([sp, t]) => { const tk = DATA.tokugi[t]; return `<li>SP${sp ?? "?"}：${esc(t)}${tk && tk.mp ? ` <span class="sub">MP${tk.mp}</span>` : ""}${tk && tk.d ? ` <span class="sub">${esc(tk.d)}</span>` : ""}</li>`; }).join("")}</ol></details></li>`).join("") || `<li class="sub">データなし</li>`}</ul></div>
   </div>
   <div class="card"><h2>耐性</h2>${Object.keys(m.rs).length ? `
@@ -575,6 +647,14 @@ function renderDetail(m) {
     <div class="card"><h2>入手方法</h2><ul class="plain">${m.acq.map(([k, d]) => `<li><span class="tag" style="margin:0 6px 0 0">${esc(k)}</span>${esc(d)}</li>`).join("") || `<li class="sub">データなし</li>`}
       ${m.dr.length ? `<li><span class="tag" style="margin:0 6px 0 0">ドロップ</span>${m.dr.map(([r, i]) => `${esc(i)}<span class="sub">(${esc(r)})</span>`).join("、")}</li>` : ""}</ul></div>
     <div class="card"><h2>このモンスターを使う配合</h2>${(childrenOf.get(m.id) || []).length ? `<ul class="plain">${childrenOf.get(m.id).map(({ child, kind, parents }) => `<li>${link(child)} <span class="sub">${esc(child.r)}ランク・${esc(kind)}</span><div class="sub">${parents.map(([n]) => esc(n)).join(" × ")}</div></li>`).join("")}</ul>` : `<p class="sub">なし</p>`}</div>
+  </div>
+  <div class="card" id="memo"><h2>育成メモ</h2>
+    <textarea id="memotext" rows="3" placeholder="例: 最終的に Lサイズ・ゆうかん で物理アタッカーにする">${esc(notes[m.id]?.memo || "")}</textarea>
+    <div class="row" style="margin-top:6px">
+      ${m.st ? `<button id="goalsave" class="small">今の計算条件を目標として保存</button>` : ""}
+      ${notes[m.id]?.goal && m.st ? `<button id="goalload" class="small">目標を呼び出す</button>` : ""}
+      <span class="sub" id="memomsg"></span></div>
+    <div class="note" id="goalsum"></div>
   </div>
   <div class="card tree" id="tree"><h2>作り方ツリー</h2>
     <p class="note" style="margin:0 0 6px">親の名前を押すと、その親の作り方を開きます。<span class="tag scout">スカウト可</span>のモンスターはスカウトで集められます。</p>
@@ -591,6 +671,33 @@ function renderDetail(m) {
     $("rsize").addEventListener("click", e => { if (e.target.dataset.v) { rsz = e.target.dataset.v; drawRes(); } });
     drawRes();
   }
+  $("addcmp").addEventListener("click", () => {
+    const i = compare.findIndex(x => x.id === m.id);
+    if (i >= 0) { location.hash = "#/compare"; return; }
+    if (compare.length >= 4) { $("addcmp").textContent = "比較は4体まで"; return; }
+    compare.push({ id: m.id, size: m.sz === "L" ? "L" : "S" }); saveCompare();
+    $("addcmp").textContent = "比較中";
+  });
+  if ($("csave")) $("csave").addEventListener("click", () => {
+    const v = [...document.querySelectorAll(".cin")].map(x => parseInt(x.value, 10));
+    if (v.some(x => !(x > 0))) { $("cmsg").textContent = "6つとも正の数を入れてください"; return; }
+    custom[m.id] = v; store.set("customStats", custom); applyCustom(); renderDetail(m);
+  });
+  if ($("cdel")) $("cdel").addEventListener("click", () => {
+    delete custom[m.id]; store.set("customStats", custom); applyCustom(); renderDetail(m);
+  });
+  const goalSummary = g => g ? `目標：${g.size}サイズ・${esc(g.seikaku)}・+${g.plus}・両親 ${g.parents.filter(Boolean).map(fam).join("/") || "なし"}・祖父母 ${g.grandparents.filter(Boolean).map(fam).join("/") || "なし"}・スキル ${g.skills.filter(x => x.name).map(x => esc(x.name) + (x.sp != null ? "(SP" + x.sp + ")" : "")).join("、") || "なし"}` : "";
+  $("goalsum").innerHTML = goalSummary(notes[m.id]?.goal);
+  let memoTimer = null;
+  $("memotext").addEventListener("input", e => {
+    clearTimeout(memoTimer);
+    memoTimer = setTimeout(() => {
+      const t = e.target.value;
+      notes[m.id] = { ...(notes[m.id] || {}), memo: t };
+      if (!t && !notes[m.id].goal) delete notes[m.id];
+      saveNotes(); $("memomsg").textContent = "保存しました";
+    }, 400);
+  });
   if (!m.st) return;
 
   const drawSpOptions = i => {
@@ -613,6 +720,10 @@ function renderDetail(m) {
     $("caps").innerHTML = rows.map(r => `<tr><td class="l">${LABEL[r.st]}</td><td>${r.base}</td><td class="sub hide-sm">×${r.sm}×${r.am}</td>
         <td class="sub hide-sm">${r.bonus ? +r.bonus.toFixed(4) + "%" : "-"}</td><td class="${r.pers > 0 ? "up" : r.pers < 0 ? "down" : "sub"}">${signed(r.pers)}</td>
         <td>${r.cap}</td><td class="${r.skill ? "up" : "sub"}">${r.skill ? "+" + r.skill : "-"}</td><td class="cap">${r.final}</td></tr>`).join("");
+    const vs = [...document.querySelectorAll(".vin")].map(x => x.value === "" ? null : +x.value);
+    const vr = rows.map((r, i) => vs[i] == null ? null : vs[i] - r.final);
+    $("vresult").innerHTML = vr.every(x => x == null) ? "" : rows.map((r, i) => vr[i] == null ? "" :
+      `${LABEL[r.st]}：アプリ ${r.final} / ゲーム ${vs[i]} → ${vr[i] === 0 ? '<b class="up">一致</b>' : `<b class="down">差 ${vr[i] > 0 ? "+" : ""}${vr[i]}</b>`}`).filter(Boolean).join("<br>");
     const act = m.act[o.size];
     $("actnote").textContent = `${o.size}サイズ：HP/MP ×${DATA.rules.sizeMult[o.size + ":hp"]}・その他 ×${DATA.rules.sizeMult[o.size + ":atk"]}／行動回数 ${act || "1回行動"} ×${actionMult(m, o.size)}`;
   };
@@ -634,6 +745,25 @@ function renderDetail(m) {
     e.target.value = ""; draw();
   });
   $("clear").addEventListener("click", () => { o.parents = ["", ""]; o.grandparents = ["", "", "", ""]; draw(); });
+  document.querySelectorAll(".vin").forEach(x => x.addEventListener("input", draw));
+  const calcChild = () => {
+    const r = childPlus([+$("pp1").value || 0, +$("pp2").value || 0], (+$("pl1").value || 0) + (+$("pl2").value || 0), maxPlus);
+    const lv = (+$("pl1").value || 0) + (+$("pl2").value || 0);
+    $("presult").innerHTML = `子のプラス値 <b>+${r.plus}</b> <span class="sub">（Lv合計${lv} → +${r.add}${r.beyond ? "。表はLv69までなので、それ以上は表の最大値で計算" : ""}${r.plus === maxPlus ? "・ランク上限" : ""}）</span>`;
+    return r;
+  };
+  ["pp1", "pp2", "pl1", "pl2"].forEach(id => $(id).addEventListener("input", calcChild));
+  $("puse").addEventListener("click", () => setPlus(calcChild().plus));
+  calcChild();
+  if ($("goalsave")) $("goalsave").addEventListener("click", () => {
+    notes[m.id] = { ...(notes[m.id] || {}), goal: structuredClone(o) };
+    saveNotes(); $("memomsg").textContent = "目標を保存しました"; $("goalsum").innerHTML = goalSummary(notes[m.id].goal);
+  });
+  if ($("goalload")) $("goalload").addEventListener("click", () => {
+    const g = notes[m.id]?.goal; if (!g) return;
+    Object.assign(o, structuredClone(g));
+    [0, 1, 2].forEach(drawSpOptions); draw(); $("memomsg").textContent = "目標を呼び出しました";
+  });
   [0, 1, 2].forEach(drawSpOptions);
   draw();
 }
@@ -782,6 +912,137 @@ function renderParty() {
 }
 
 // =====================================================================
+// 比較
+// =====================================================================
+function renderCompare() {
+  const list = compare.filter(x => byId.has(x.id));
+  const cs = Object.assign({ pers: false }, store.get("cmpopt", {}));
+  app.innerHTML = `
+  <div class="card"><h2>モンスター比較</h2>
+    <div class="row"><input id="cadd" list="dl-names" placeholder="モンスター名を追加（4体まで）" autocomplete="off"><button id="caddbtn">追加</button>
+      <label class="chk"><input type="checkbox" id="cpers"${cs.pers ? " checked" : ""}> 最大上限に性格(+200)を含める</label>
+      ${list.length ? `<button id="cclear" class="small">全部はずす</button>` : ""}</div>
+    <p class="note" id="cmsg">詳細画面の「＋ 比較に追加」からも追加できます。最大上限 = プラス値ランク上限・系統ボーナス最大（選んだサイズ）。太字は各行の最大。</p>
+  </div>
+  ${list.length ? `<div class="card"><div class="scroll"><table class="cmp" id="ctable"></table></div></div>` : `<p class="empty">まだ何も選ばれていません</p>`}`;
+  const msg = t => { $("cmsg").textContent = t; };
+  const add = () => {
+    const m = byName.get($("cadd").value.trim());
+    if (!m) return msg("その名前のモンスターが見つかりません");
+    if (compare.some(x => x.id === m.id)) return msg("すでに入っています");
+    if (compare.length >= 4) return msg("比較は4体までです");
+    compare.push({ id: m.id, size: m.sz === "L" ? "L" : "S" }); saveCompare(); renderCompare();
+  };
+  $("caddbtn").addEventListener("click", add);
+  $("cadd").addEventListener("keydown", e => { if (e.key === "Enter") add(); });
+  $("cpers").addEventListener("change", e => { cs.pers = e.target.checked; store.set("cmpopt", cs); renderCompare(); });
+  if ($("cclear")) $("cclear").addEventListener("click", () => { compare.length = 0; saveCompare(); renderCompare(); });
+  if (!list.length) return;
+  const ms = list.map(x => ({ x, m: byId.get(x.id) }));
+  const bestRow = vals => { const v = vals.filter(x => x != null); const mx = v.length ? Math.max(...v) : null; return vals.map(x => x != null && x === mx && v.length > 1 ? `<b>${x}</b>` : (x ?? "-")); };
+  const statRows = (title, fn) => `<tr><th class="l" colspan="${ms.length + 1}">${title}</th></tr>` + S.map((st, i) =>
+    `<tr><td class="l">${LABEL[st]}</td>${bestRow(ms.map(y => y.m.st ? fn(y, i) : null)).map(v => `<td>${v}</td>`).join("")}</tr>`).join("");
+  const traitsAt = (m, size) => m.tr.filter(t => size === "L" || t[1] !== "L追加").map(t => t[0]);
+  $("ctable").innerHTML = `<thead><tr><th class="l"></th>${ms.map((y, j) => `<th>${link(y.m)}<div class="sub">${esc(y.m.r)}ランク・${esc(fam(y.m.fm))}</div>
+      <div class="seg" style="margin-top:4px"><button class="small csz${y.x.size === "S" ? " on" : ""}" data-j="${j}" data-v="S">S</button><button class="small csz${y.x.size === "L" ? " on" : ""}" data-j="${j}" data-v="L">L</button></div>
+      <button class="small crm" data-j="${j}" style="margin-top:4px">はずす</button></th>`).join("")}</tr></thead>
+    <tbody>
+    ${statRows("基礎上限値", (y, i) => y.m.st[i])}
+    ${statRows("最大上限（選んだサイズ）", (y, i) => maxValues(y.m, y.x.size, cs.pers).vals[i])}
+    <tr><td class="l">行動回数</td>${ms.map(y => `<td class="sub">${esc(y.m.act?.[y.x.size] || "1回行動")}</td>`).join("")}</tr>
+    <tr><th class="l" colspan="${ms.length + 1}">耐性（選んだサイズ）</th></tr>
+    ${DATA.resistAttrs.map((a, i) => `<tr><td class="l">${esc(a)}</td>${ms.map(y => { const r = resOf(y.m, y.x.size); const v = r ? r[i] : null; return `<td class="v${v == null ? "" : " r" + v}" style="text-align:center">${v ?? "-"}</td>`; }).join("")}</tr>`).join("")}
+    <tr><th class="l" colspan="${ms.length + 1}">特性（選んだサイズで持つもの）</th></tr>
+    <tr><td></td>${ms.map(y => `<td class="l" style="white-space:normal;vertical-align:top">${traitsAt(y.m, y.x.size).map(n => `<a href="${dictHref("trait", n)}">${esc(n)}</a>`).join("<br>") || "-"}</td>`).join("")}</tr>
+    <tr><th class="l" colspan="${ms.length + 1}">スキル</th></tr>
+    <tr><td></td>${ms.map(y => `<td class="l" style="white-space:normal;vertical-align:top">${y.m.sk.map(([n]) => `<a href="${dictHref("skill", n)}">${esc(n)}</a>`).join("<br>") || "-"}</td>`).join("")}</tr>
+    </tbody>`;
+  $("ctable").addEventListener("click", e => {
+    const b = e.target.closest("button[data-j]"); if (!b) return;
+    const x = list[+b.dataset.j];
+    const i = compare.indexOf(x);
+    if (b.classList.contains("crm")) compare.splice(i, 1); else compare[i].size = b.dataset.v;
+    saveCompare(); renderCompare();
+  });
+}
+
+// =====================================================================
+// 辞書（特性・スキル・特技）
+// =====================================================================
+const traitHolders = new Map(), skillHolders = new Map(), tokugiSkills = new Map(), skillEvolvesFrom = new Map();
+for (const m of DATA.monsters) {
+  for (const [n, lb, lv] of m.tr) { if (!traitHolders.has(n)) traitHolders.set(n, []); traitHolders.get(n).push({ m, lb, lv }); }
+  for (const [n, kind] of m.sk) { if (!skillHolders.has(n)) skillHolders.set(n, []); skillHolders.get(n).push({ m, kind }); }
+}
+for (const [sn, sk] of Object.entries(DATA.skills)) {
+  for (const [sp, t] of sk.e) if (DATA.tokugi[t]) { if (!tokugiSkills.has(t)) tokugiSkills.set(t, []); tokugiSkills.get(t).push({ skill: sn, sp }); }
+  // 入手条件に「〇〇」とあるスキルを進化元とみなす
+  for (const mm of (sk.o || "").matchAll(/「([^」]+)」/g)) if (DATA.skills[mm[1]]) {
+    if (!skillEvolvesFrom.has(sn)) skillEvolvesFrom.set(sn, []);
+    skillEvolvesFrom.get(sn).push(mm[1]);
+  }
+}
+const skillEvolvesTo = new Map();
+for (const [to, froms] of skillEvolvesFrom) for (const f of froms) { if (!skillEvolvesTo.has(f)) skillEvolvesTo.set(f, []); skillEvolvesTo.get(f).push(to); }
+const monsterChips = arr => arr.length ? arr.slice(0, 80).map(x => link(x.m) + (x.note ? `<span class="sub">(${esc(x.note)})</span>` : "")).join("、") + (arr.length > 80 ? ` ほか${arr.length - 80}体` : "") : `<span class="sub">なし</span>`;
+
+function dictBody(t, name) {
+  if (t === "trait") {
+    const hs = traitHolders.get(name) || [];
+    return `<p>${esc(DATA.traitDesc[name] || "")}</p><p class="sub">持っているモンスター（${hs.length}体）</p>
+      <p>${monsterChips(hs.map(h => ({ m: h.m, note: (h.lb === "L追加" ? "Lで追加" : "基本") + (h.lv != null ? " Lv" + h.lv : "") })))}</p>`;
+  }
+  if (t === "skill") {
+    const sk = DATA.skills[name]; const hs = skillHolders.get(name) || [];
+    const from = skillEvolvesFrom.get(name) || [], to = skillEvolvesTo.get(name) || [];
+    return `${sk.o ? `<p><b>入手：</b>${esc(sk.o)}</p>` : ""}
+      ${from.length ? `<p><b>進化元：</b>${from.map(n => `<a href="${dictHref("skill", n)}">${esc(n)}</a>`).join("、")}</p>` : ""}
+      ${to.length ? `<p><b>進化先：</b>${to.map(n => `<a href="${dictHref("skill", n)}">${esc(n)}</a>`).join("、")}</p>` : ""}
+      <ol>${sk.e.map(([sp, n]) => `<li>SP${sp ?? "?"}：${DATA.tokugi[n] ? `<a href="${dictHref("tokugi", n)}">${esc(n)}</a>` : esc(n)}${DATA.tokugi[n]?.d ? ` <span class="sub">${esc(DATA.tokugi[n].d)}</span>` : ""}</li>`).join("")}</ol>
+      <p class="sub">最初から持っているモンスター（${hs.length}体）</p><p>${monsterChips(hs.map(h => ({ m: h.m, note: h.kind })))}</p>`;
+  }
+  const tk = DATA.tokugi[name]; const ss = tokugiSkills.get(name) || [];
+  const mons = [];
+  for (const { skill } of ss) for (const h of skillHolders.get(skill) || []) mons.push({ m: h.m, note: skill });
+  const uniq = [...new Map(mons.map(x => [x.m.id, x])).values()];
+  return `<p>${esc(tk.d || "")}</p><p class="sub">${[tk.t, tk.el, tk.mp ? "消費MP" + tk.mp : ""].filter(Boolean).map(esc).join("・")}</p>
+    <p><b>覚えるスキル：</b>${ss.length ? ss.map(x => `<a href="${dictHref("skill", x.skill)}">${esc(x.skill)}</a><span class="sub">(SP${x.sp ?? "?"})</span>`).join("、") : "<span class='sub'>なし</span>"}</p>
+    <p class="sub">そのスキルを最初から持っているモンスター（${uniq.length}体）</p><p>${monsterChips(uniq)}</p>`;
+}
+const dictState = { t: "trait", q: "" };
+function renderDict(params) {
+  if (params) { if (["trait", "skill", "tokugi"].includes(params.get("t"))) dictState.t = params.get("t"); if (params.has("q")) dictState.q = params.get("q"); }
+  const st = dictState;
+  app.innerHTML = `
+  <div class="card"><h2>辞書</h2>
+    <div class="seg" id="dtab"><button data-v="trait">特性</button><button data-v="skill">スキル</button><button data-v="tokugi">特技</button></div>
+    <input type="search" id="dq" placeholder="名前・説明で検索（ひらがな可）" value="${esc(st.q)}" autocomplete="off" style="width:100%;margin-top:8px">
+    <div class="count" id="dcount"></div>
+    <div id="dlist"></div>
+  </div>`;
+  const names = { trait: Object.keys(DATA.traitDesc), skill: Object.keys(DATA.skills), tokugi: Object.keys(DATA.tokugi) };
+  const desc = (t, n) => t === "trait" ? DATA.traitDesc[n] : t === "skill" ? (DATA.skills[n].o || "") + " " + DATA.skills[n].e.map(e => e[1]).join(" ") + " " + (DATA.skills[n].k || "") : DATA.tokugi[n].d;
+  const count = (t, n) => t === "trait" ? (traitHolders.get(n) || []).length : t === "skill" ? (skillHolders.get(n) || []).length : (tokugiSkills.get(n) || []).length;
+  const update = () => {
+    document.querySelectorAll("#dtab button").forEach(b => b.classList.toggle("on", b.dataset.v === st.t));
+    const q = norm(st.q.trim());
+    let hits = names[st.t].filter(n => !q || norm(n).includes(q) || norm(desc(st.t, n)).includes(q));
+    const exact = hits.find(n => norm(n) === q);
+    hits.sort((a, b) => (b === exact) - (a === exact) || (norm(a).includes(q) ? 0 : 1) - (norm(b).includes(q) ? 0 : 1) || a.localeCompare(b, "ja"));
+    $("dcount").textContent = `${hits.length} 件` + (hits.length > 150 ? "（先頭150件を表示）" : "");
+    const unit = st.t === "tokugi" ? "スキル" : "体";
+    $("dlist").innerHTML = hits.slice(0, 150).map(n => `<details class="ditem" data-n="${esc(n)}"${n === exact ? " open" : ""}><summary><b>${esc(n)}</b> <span class="sub">${count(st.t, n)}${unit}</span></summary><div class="dbody">${n === exact ? dictBody(st.t, n) : ""}</div></details>`).join("") || `<p class="empty">見つかりません</p>`;
+  };
+  $("dtab").addEventListener("click", e => { if (e.target.dataset.v) { st.t = e.target.dataset.v; update(); } });
+  $("dq").addEventListener("input", e => { st.q = e.target.value; update(); });
+  $("dlist").addEventListener("toggle", e => {
+    const d = e.target; if (!d.matches || !d.matches("details.ditem") || !d.open) return;
+    const b = d.querySelector(".dbody"); if (!b.innerHTML) b.innerHTML = dictBody(st.t, d.dataset.n);
+  }, true);
+  update();
+}
+
+// =====================================================================
 // 所持・お気に入り
 // =====================================================================
 function renderCollection() {
@@ -794,7 +1055,7 @@ function renderCollection() {
   };
   app.innerHTML = `
   <div class="card"><h2>所持・お気に入り</h2>
-    <p>所持 <b>${own}</b> / ${DATA.monsters.length} 体 ・ お気に入り <b>${fav}</b> 体</p>
+    <p>所持 <b>${own}</b> / ${DATA.monsters.length} 体 ・ お気に入り <b>${fav}</b> 体 ・ <a href="#/?mark=memo">メモ・目標あり ${Object.keys(notes).length} 体</a></p>
     <p class="note">一覧や詳細の ✔（所持）・★（お気に入り）で印を付けます。一覧の「印」で絞り込めます。
       <a href="#/?mark=notown">未所持の一覧</a> ・ <a href="#/?mark=fav">お気に入りの一覧</a></p>
   </div>
@@ -803,13 +1064,13 @@ function renderCollection() {
     <div class="card"><h2>系統別</h2><table>${FAMILIES.map(f => prog(fam(f), DATA.monsters.filter(m => m.fm === f), "#/?fm=" + encodeURIComponent(f) + "&mark=notown")).join("")}</table></div>
   </div>
   <div class="card"><h2>引っ越し（PC ⇔ スマホ）</h2>
-    <p class="note" style="margin-top:0">印とパーティはこのブラウザの中にだけ保存されます。別の端末へ移すときは、下の文字列をコピーして、移し先の同じ欄に貼り付けて「読み込む」を押してください。</p>
+    <p class="note" style="margin-top:0">印・パーティ・育成メモ・手入力ステータス・比較リストはこのブラウザの中にだけ保存されます。別の端末へ移すときは、下の文字列をコピーして、移し先の同じ欄に貼り付けて「読み込む」を押してください。</p>
     <textarea id="exp" rows="4" readonly></textarea>
     <div class="row" style="margin:6px 0 12px"><button id="copy" class="small">コピー</button></div>
     <textarea id="imp" rows="4" placeholder="ここに貼り付け"></textarea>
     <div class="row" style="margin-top:6px"><button id="load" class="small">読み込む（今の内容は置き換わります）</button><span class="sub" id="impmsg"></span></div>
   </div>`;
-  $("exp").value = JSON.stringify({ v: 1, own: Object.keys(marks.own).map(Number), fav: Object.keys(marks.fav).map(Number), party });
+  $("exp").value = JSON.stringify({ v: 2, own: Object.keys(marks.own).map(Number), fav: Object.keys(marks.fav).map(Number), party, notes, custom, compare });
   $("copy").addEventListener("click", async () => {
     $("exp").select();
     try { await navigator.clipboard.writeText($("exp").value); $("copy").textContent = "コピーしました"; }
@@ -818,7 +1079,7 @@ function renderCollection() {
   $("load").addEventListener("click", () => {
     try {
       const d = JSON.parse($("imp").value);
-      if (!d || d.v !== 1 || !Array.isArray(d.own) || !Array.isArray(d.fav)) throw new Error("形式が違います");
+      if (!d || ![1, 2].includes(d.v) || !Array.isArray(d.own) || !Array.isArray(d.fav)) throw new Error("形式が違います");
       marks.own = Object.fromEntries(d.own.filter(id => byId.has(id)).map(id => [id, 1]));
       marks.fav = Object.fromEntries(d.fav.filter(id => byId.has(id)).map(id => [id, 1]));
       store.set("marks", marks);
@@ -826,6 +1087,12 @@ function renderCollection() {
         party.cap = d.party.cap || 4;
         party.members = d.party.members.filter(x => byId.has(x.id) && (x.size === "S" || x.size === "L"));
         store.set("party", party);
+      }
+      if (d.v >= 2) {
+        const valid = o => o && typeof o === "object" && !Array.isArray(o);
+        if (valid(d.notes)) { for (const k of Object.keys(notes)) delete notes[k]; for (const [k, v] of Object.entries(d.notes)) if (byId.has(+k) && valid(v)) notes[k] = v; saveNotes(); }
+        if (valid(d.custom)) { for (const k of Object.keys(custom)) delete custom[k]; for (const [k, v] of Object.entries(d.custom)) if (byId.has(+k) && Array.isArray(v) && v.length === 6 && v.every(x => Number.isFinite(+x))) custom[k] = v.map(Number); store.set("customStats", custom); applyCustom(); }
+        if (Array.isArray(d.compare)) { compare.length = 0; compare.push(...d.compare.filter(x => x && byId.has(x.id) && (x.size === "S" || x.size === "L")).slice(0, 4)); saveCompare(); }
       }
       renderCollection();
     } catch (err) { $("impmsg").textContent = "読み込めませんでした：" + err.message; }
@@ -843,6 +1110,11 @@ function route() {
   if (mon) { r = "detail"; document.title = mon.n + " - DQM4 モンスターDB"; renderDetail(mon); }
   else if (h.startsWith("#/scout")) { r = "scout"; document.title = "スカウト - DQM4 モンスターDB"; renderScout(); }
   else if (h.startsWith("#/party")) { r = "party"; document.title = "パーティ - DQM4 モンスターDB"; renderParty(); }
+  else if (h.startsWith("#/compare")) { r = "compare"; document.title = "比較 - DQM4 モンスターDB"; renderCompare(); }
+  else if (h.startsWith("#/dict")) {
+    r = "dict"; document.title = "辞書 - DQM4 モンスターDB";
+    const qi = h.indexOf("?"); renderDict(qi >= 0 ? new URLSearchParams(h.slice(qi + 1)) : null);
+  }
   else if (h.startsWith("#/collection")) { r = "collection"; document.title = "所持 - DQM4 モンスターDB"; renderCollection(); }
   else {
     const qi = h.indexOf("?");
@@ -858,6 +1130,7 @@ function route() {
   window.scrollTo(0, 0);
 }
 window.addEventListener("hashchange", route);
+saveCompare();
 $("foot").textContent = `データ: GameWith（各自取得・個人利用） / ${DATA.monsters.length}体 / 作成 ${DATA.builtAt || ""}`;
 route();
 })();
