@@ -1,0 +1,92 @@
+# dqm4
+
+ドラゴンクエストモンスターズ4（DQM4）の個人用モンスターデータベースを作るためのスクレイパーです。
+[GameWith の DQM4 攻略ページ](https://gamewith.jp/monsters4/) から情報を取得し、SQLite に保存します。
+
+## ⚠ データについて
+
+**このリポジトリには取得データを含めていません。データは各自 scraper を実行して取得してください。**
+
+- `data/`（HTML キャッシュ・SQLite）と `*.db` は `.gitignore` で除外しています
+- 取得したデータの著作権は各サイトに帰属します。個人利用の範囲で使い、再配布しないでください
+
+## スクレイピングのルール（実装済み）
+
+- 実行時に `robots.txt` を取得・解析し、`Disallow` のパスにはアクセスしません（取得に失敗した場合は全拒否扱い）
+- リクエスト間隔は最低 2 秒（`--interval` で長くはできますが短くはできません）
+- 取得した HTML は `data/cache/` に保存し、同じページを二度取得しません
+- User-Agent に連絡先を入れています。デフォルトはこのリポジトリの URL です。
+  自分で動かす場合は自分の連絡先に変えてください：
+
+```bash
+export DQM4_SCRAPER_CONTACT="+https://github.com/<あなたのアカウント>/dqm4"
+```
+
+## 使い方
+
+```bash
+pip install -r requirements.txt
+```
+
+```bash
+python -m dqm4scraper fetch-index        # 一覧・マスタ用の2ページを取得
+```
+
+```bash
+python -m dqm4scraper fetch-details --limit 5   # まず数件だけ試す
+```
+
+```bash
+python -m dqm4scraper fetch-details      # 残り全件（約580ページ・20分強。実行前に確認あり）
+```
+
+```bash
+python -m dqm4scraper build-db           # キャッシュから data/dqm4.db を作成（通信なし）
+```
+
+```bash
+python -m dqm4scraper status             # 取得状況
+```
+
+`build-db` はキャッシュだけを読むので、何度実行してもサイトにはアクセスしません。
+個別ページが未取得のモンスターも一覧データから登録されます（サイズ・特性の習得Lv・サイズ別耐性・ドロップ・タマゴは空）。
+
+## データの取得元
+
+| データ | 取得元 |
+|---|---|
+| 全モンスターの名前・系統・ランク・ステータス・耐性・特性/スキルID・入手方法・配合 | 個別ページに埋め込まれた JS データ `window.wmt.monsterDatas` |
+| 特性・スキル・特技のマスタ | ランク別一覧ページの JS データ `abilityDatas` / `skillDatas` / `tokugiDatas` |
+| 初期サイズ・特性の習得Lvとサイズ条件・S/L 別耐性・ドロップ・タマゴ・固有/ランダムスキル | 個別ページの HTML |
+
+配合表のツリー表示は別ドメインの JS で描画されるため取得していません。
+配合は系統配合・特殊配合・4体配合のレシピ（`recipes` / `recipe_parents`）として保存します。
+
+## DB スキーマ（`data/dqm4.db`）
+
+詳細は [`dqm4scraper/schema.sql`](dqm4scraper/schema.sql)。
+
+- `monsters` — 名前・系統・ランク・初期サイズ・ステータス上限
+- `monster_traits` / `traits` — 特性（サイズ条件・習得Lv付き）
+- `monster_skills` / `skills` / `skill_entries` / `tokugi` — スキルと習得特技
+- `resistances` / `resistance_attributes` — 耐性（`size` は `S` / `L`、個別ページ未取得なら `list`）
+- `acquisitions` — 入手方法（スカウト / 系統配合 / 特殊配合 / 4体配合 / タマゴ / その他）
+- `recipes` / `recipe_parents` — 配合レシピ（親モンスターID・系統に解決済み）
+- `drops` — ドロップアイテム
+
+### クエリ例
+
+```sql
+-- キングスライムを親に使う特殊配合
+SELECT m.name, r.raw
+FROM recipe_parents p
+JOIN recipes r ON r.id = p.recipe_id
+JOIN monsters m ON m.id = r.monster_id
+WHERE p.parent_monster_id = (SELECT id FROM monsters WHERE name = 'キングスライム');
+```
+
+## テスト
+
+```bash
+python -m unittest discover -s tests
+```
